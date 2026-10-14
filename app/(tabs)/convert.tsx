@@ -15,9 +15,10 @@ import { AssetGlyph } from '../../src/components/AssetGlyph';
 import { AssetPicker } from '../../src/components/AssetPicker';
 import { Screen } from '../../src/components/Screen';
 import { requireAsset } from '../../src/domain/assets';
-import { formatAmount, formatRate, parseAmount } from '../../src/domain/format';
+import { formatAmount, formatEnteredAmount, formatRate, parseAmount } from '../../src/domain/format';
 import { Pair } from '../../src/domain/pair';
-import { usePairQuote } from '../../src/hooks/useRates';
+import { usePairQuotes } from '../../src/hooks/useRates';
+import { useConverter } from '../../src/store/converter';
 import { useSettings } from '../../src/store/settings';
 import { radius, spacing, useTheme } from '../../src/theme';
 
@@ -27,24 +28,31 @@ export default function ConvertScreen() {
   const theme = useTheme();
   const haptics = useSettings((s) => s.haptics);
 
-  const [from, setFrom] = useState('USD');
-  const [to, setTo] = useState('EUR');
-  const [input, setInput] = useState('100');
-  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  const base = useConverter((s) => s.base);
+  const targets = useConverter((s) => s.targets);
+  const setBase = useConverter((s) => s.setBase);
+  const addTarget = useConverter((s) => s.addTarget);
+  const removeTarget = useConverter((s) => s.removeTarget);
 
-  const pair = useMemo<Pair>(() => ({ base: from, quote: to }), [from, to]);
-  const { quote, query } = usePairQuote(pair);
+  const [input, setInput] = useState('100');
+  const [picking, setPicking] = useState<'base' | 'target' | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  // One quote per target, all derived from a single price fetch.
+  const pairs = useMemo<Pair[]>(
+    () => targets.map((quote) => ({ base, quote })),
+    [base, targets],
+  );
+  const { quotes, query } = usePairQuotes(pairs);
 
   const amount = parseAmount(input);
-  const converted = amount != null && quote?.rate != null ? amount * quote.rate : null;
+  const baseAsset = requireAsset(base);
 
-  const fromAsset = requireAsset(from);
-  const toAsset = requireAsset(to);
-
-  const swap = () => {
+  const tapRow = (targetId: string, converted: number | null) => {
     if (haptics) Haptics.selectionAsync().catch(() => {});
-    setFrom(to);
-    setTo(from);
+    // Carry the value across so the amount keeps meaning the same money.
+    if (converted != null) setInput(String(Number(converted.toFixed(6))));
+    setBase(targetId);
   };
 
   return (
@@ -57,19 +65,35 @@ export default function ConvertScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={[styles.title, { color: theme.text }]}>Convert</Text>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: theme.text }]}>Convert</Text>
+            <Pressable
+              onPress={() => setEditing((v) => !v)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={editing ? 'Finish editing currencies' : 'Edit currencies'}
+              style={[
+                styles.headerButton,
+                { backgroundColor: editing ? theme.accentSoft : 'transparent' },
+              ]}
+            >
+              <Text style={{ color: editing ? theme.accent : theme.textMuted, fontWeight: '600' }}>
+                {editing ? 'Done' : 'Edit'}
+              </Text>
+            </Pressable>
+          </View>
 
           <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.panelLabel, { color: theme.textFaint }]}>FROM</Text>
+            <Text style={[styles.panelLabel, { color: theme.textFaint }]}>AMOUNT</Text>
             <View style={styles.panelRow}>
               <Pressable
-                onPress={() => setPicking('from')}
+                onPress={() => setPicking('base')}
                 accessibilityRole="button"
-                accessibilityLabel={`Change source asset, currently ${fromAsset.name}`}
+                accessibilityLabel={`Change source currency, currently ${baseAsset.name}`}
                 style={[styles.assetButton, { backgroundColor: theme.surfaceAlt }]}
               >
-                <AssetGlyph asset={fromAsset} size={28} />
-                <Text style={[styles.assetCode, { color: theme.text }]}>{fromAsset.code}</Text>
+                <AssetGlyph asset={baseAsset} size={28} />
+                <Text style={[styles.assetCode, { color: theme.text }]}>{baseAsset.code}</Text>
                 <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
               </Pressable>
 
@@ -86,48 +110,6 @@ export default function ConvertScreen() {
             </View>
           </View>
 
-          <View style={styles.swapRow}>
-            <View style={[styles.swapLine, { backgroundColor: theme.border }]} />
-            <Pressable
-              onPress={swap}
-              accessibilityRole="button"
-              accessibilityLabel="Swap currencies"
-              style={[styles.swapButton, { backgroundColor: theme.accent }]}
-            >
-              <Ionicons name="swap-vertical" size={20} color="#fff" />
-            </Pressable>
-            <View style={[styles.swapLine, { backgroundColor: theme.border }]} />
-          </View>
-
-          <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.panelLabel, { color: theme.textFaint }]}>TO</Text>
-            <View style={styles.panelRow}>
-              <Pressable
-                onPress={() => setPicking('to')}
-                accessibilityRole="button"
-                accessibilityLabel={`Change target asset, currently ${toAsset.name}`}
-                style={[styles.assetButton, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <AssetGlyph asset={toAsset} size={28} />
-                <Text style={[styles.assetCode, { color: theme.text }]}>{toAsset.code}</Text>
-                <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
-              </Pressable>
-
-              <Text
-                style={[styles.result, { color: converted == null ? theme.textFaint : theme.text }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                accessibilityLabel={`Result ${formatAmount(converted, toAsset)}`}
-              >
-                {query.isLoading ? '…' : formatAmount(converted, toAsset)}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={[styles.rateLine, { color: theme.textMuted }]}>
-            1 {fromAsset.code} = {formatRate(quote?.rate, toAsset)} {toAsset.code}
-          </Text>
-
           <View style={styles.quickRow}>
             {QUICK_AMOUNTS.map((value) => (
               <Pressable
@@ -141,18 +123,109 @@ export default function ConvertScreen() {
               </Pressable>
             ))}
           </View>
+
+          <Text style={[styles.sectionTitle, { color: theme.textFaint }]}>
+            {amount == null ? 'CONVERTS TO' : `${formatEnteredAmount(amount, baseAsset)} IS WORTH`}
+          </Text>
+
+          <View style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            {quotes.map((quote, index) => {
+              const target = requireAsset(quote.pair.quote);
+              const converted = amount != null && quote.rate != null ? amount * quote.rate : null;
+
+              return (
+                <Pressable
+                  key={quote.key}
+                  onPress={() => tapRow(target.id, converted)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatAmount(converted, target)}. Tap to convert from ${target.name} instead.`}
+                  style={({ pressed }) => [
+                    styles.row,
+                    index > 0 && {
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: theme.border,
+                    },
+                    pressed && { backgroundColor: theme.surfaceAlt },
+                  ]}
+                >
+                  <AssetGlyph asset={target} size={34} />
+
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.rowCode, { color: theme.text }]}>{target.code}</Text>
+                    <Text style={[styles.rowRate, { color: theme.textMuted }]} numberOfLines={1}>
+                      1 {baseAsset.code} = {formatRate(quote.rate, target)}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.rowAmount,
+                      { color: converted == null ? theme.textFaint : theme.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {query.isLoading ? '…' : formatAmount(converted, target)}
+                  </Text>
+
+                  {editing && (
+                    <Pressable
+                      onPress={() => {
+                        if (haptics) {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        }
+                        removeTarget(target.id);
+                      }}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${target.code}`}
+                      style={[styles.remove, { backgroundColor: `${theme.danger}1F` }]}
+                    >
+                      <Text
+                        style={{
+                          color: theme.danger,
+                          fontSize: 18,
+                          fontWeight: '700',
+                          lineHeight: 20,
+                        }}
+                      >
+                        −
+                      </Text>
+                    </Pressable>
+                  )}
+                </Pressable>
+              );
+            })}
+
+            {targets.length === 0 && (
+              <Text style={[styles.empty, { color: theme.textMuted }]}>
+                No currencies yet — add one below.
+              </Text>
+            )}
+          </View>
+
+          <Pressable
+            onPress={() => setPicking('target')}
+            style={[styles.add, { borderColor: theme.accent + '55' }]}
+          >
+            <Ionicons name="add" size={18} color={theme.accent} />
+            <Text style={{ color: theme.accent, fontWeight: '700' }}>Add currency</Text>
+          </Pressable>
+
+          <Text style={[styles.hint, { color: theme.textFaint }]}>
+            Tap any row to convert from that currency instead.
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
 
       <AssetPicker
         visible={picking !== null}
-        title={picking === 'from' ? 'Convert from' : 'Convert to'}
-        selected={picking === 'from' ? from : to}
-        exclude={picking === 'from' ? to : from}
+        title={picking === 'base' ? 'Convert from' : 'Add currency'}
+        selected={picking === 'base' ? base : undefined}
+        exclude={picking === 'base' ? targets : [...targets, base]}
         onClose={() => setPicking(null)}
         onSelect={(asset) => {
-          if (picking === 'from') setFrom(asset.id);
-          else setTo(asset.id);
+          if (picking === 'base') setBase(asset.id);
+          else addTarget(asset.id);
           setPicking(null);
         }}
       />
@@ -161,19 +234,19 @@ export default function ConvertScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.5, marginBottom: spacing.lg },
-  panel: {
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  panelLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  panelRow: {
-    flexDirection: 'row',
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
+  title: { flex: 1, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  headerButton: {
+    minWidth: 38,
+    height: 38,
+    borderRadius: radius.pill,
     alignItems: 'center',
-    gap: spacing.md,
-    marginTop: spacing.md,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
+  panel: { padding: spacing.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  panelLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  panelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md },
   assetButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -185,9 +258,8 @@ const styles = StyleSheet.create({
   assetCode: { fontSize: 15, fontWeight: '700' },
   input: {
     flex: 1,
-    // A flex item defaults to min-width:auto, so a text field refuses to shrink
-    // below its intrinsic width and overflows the row instead of fitting it —
-    // which pushes right-aligned digits clean off the side of the screen.
+    // Flex items default to min-width:auto and refuse to shrink below their
+    // intrinsic width, which pushes right-aligned digits off the screen.
     minWidth: 0,
     fontSize: 30,
     fontWeight: '700',
@@ -195,23 +267,53 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     padding: 0,
   },
-  result: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 30,
-    fontWeight: '700',
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
+  quickRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    justifyContent: 'center',
   },
-  swapRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  swapLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  swapButton: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  rateLine: { textAlign: 'center', marginTop: spacing.lg, fontSize: 13, fontVariant: ['tabular-nums'] },
-  quickRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg, justifyContent: 'center' },
   quick: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  list: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  rowCode: { fontSize: 16, fontWeight: '700' },
+  rowRate: { fontSize: 11, marginTop: 2, fontVariant: ['tabular-nums'] },
+  rowAmount: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  remove: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  empty: { padding: spacing.xl, textAlign: 'center', fontSize: 13 },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  hint: { fontSize: 11, textAlign: 'center', marginTop: spacing.lg },
 });

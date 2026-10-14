@@ -33,14 +33,45 @@ export function formatRate(value: number | null | undefined, quote?: Asset): str
   });
 }
 
+/**
+ * Currencies whose smallest unit is the unit itself — ¥100 has no cents.
+ */
+const ZERO_DECIMAL_FIAT = new Set(['JPY', 'KRW', 'IDR', 'HUF', 'ISK', 'CLP', 'VND']);
+
+/**
+ * Decimals for an amount of money, which is not the same question as decimals
+ * for a rate. A rate wants significant digits; money wants the currency's minor
+ * unit — €91.82, not €91.8200.
+ *
+ * Below one whole unit the minor unit is too coarse to say anything (0.00 BTC),
+ * so we fall back to the significant-digit rule.
+ */
+export function moneyDecimalsFor(value: number, asset?: Asset): number {
+  if (!asset) return decimalsFor(value);
+  if (Math.abs(value) < 1) return decimalsFor(value, asset.decimals);
+  if (asset.assetClass === 'fiat') return ZERO_DECIMAL_FIAT.has(asset.code) ? 0 : 2;
+  return 4; // Crypto and metals are held in fractions far below a minor unit.
+}
+
 /** Money with the quote asset's glyph or ticker, for the converter result. */
 export function formatAmount(value: number | null | undefined, asset?: Asset): string {
   if (value == null || !Number.isFinite(value)) return '—';
-  const decimals = decimalsFor(value, asset?.decimals);
+  const decimals = Math.min(moneyDecimalsFor(value, asset), 8);
   const body = value.toLocaleString('en-US', {
-    minimumFractionDigits: Math.min(decimals, 8),
-    maximumFractionDigits: Math.min(decimals, 8),
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
+  if (!asset) return body;
+  return asset.symbol ? `${asset.symbol}${body}` : `${body} ${asset.code}`;
+}
+
+/**
+ * Echo back an amount the user typed. Unlike a converted result, this should
+ * not gain decimals the user did not enter — "$100", never "$100.00".
+ */
+export function formatEnteredAmount(value: number | null | undefined, asset?: Asset): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const body = value.toLocaleString('en-US', { maximumFractionDigits: 8 });
   if (!asset) return body;
   return asset.symbol ? `${asset.symbol}${body}` : `${body} ${asset.code}`;
 }

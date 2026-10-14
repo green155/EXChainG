@@ -5,10 +5,10 @@
  * fail first.
  */
 
-import { requireAsset } from '../src/domain/assets';
-import { coingeckoSource } from '../src/sources/coingecko';
-import { frankfurterSource } from '../src/sources/frankfurter';
-import { fetchUsdPrices, groupBySource, refreshIntervalFor } from '../src/sources/registry';
+import { requireAsset } from '../../src/domain/assets';
+import { coingeckoSource } from '../../src/sources/coingecko';
+import { frankfurterSource } from '../../src/sources/frankfurter';
+import { fetchUsdPrices, groupBySource, refreshIntervalFor } from '../../src/sources/registry';
 
 type Route = { match: string; body: unknown };
 

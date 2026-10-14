@@ -1,0 +1,74 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { getAsset } from '../domain/assets';
+
+/** Targets shown on first launch — one of each class, so the range is obvious. */
+export const DEFAULT_TARGETS = ['EUR', 'GBP', 'JPY', 'BTC', 'XAU'];
+
+type ConverterState = {
+  base: string;
+  targets: string[];
+  /**
+   * Make `id` the base currency.
+   *
+   * If it is already a target, the outgoing base takes its slot rather than
+   * being dropped: tapping EUR while converting from USD leaves you converting
+   * USD-from-EUR with the list otherwise intact, and tapping again undoes it.
+   */
+  setBase: (id: string) => void;
+  addTarget: (id: string) => void;
+  removeTarget: (id: string) => void;
+  reset: () => void;
+};
+
+export const useConverter = create<ConverterState>()(
+  persist(
+    (set) => ({
+      base: 'USD',
+      targets: DEFAULT_TARGETS,
+
+      setBase: (id) =>
+        set((state) => {
+          if (id === state.base) return state;
+          const index = state.targets.indexOf(id);
+          if (index === -1) {
+            // Not currently a target; just swap the base and keep the list.
+            return { base: id, targets: state.targets.filter((t) => t !== id) };
+          }
+          const targets = [...state.targets];
+          targets[index] = state.base;
+          return { base: id, targets };
+        }),
+
+      addTarget: (id) =>
+        set((state) =>
+          state.targets.includes(id) || id === state.base
+            ? state
+            : { targets: [...state.targets, id] },
+        ),
+
+      removeTarget: (id) => set((state) => ({ targets: state.targets.filter((t) => t !== id) })),
+
+      reset: () => set({ base: 'USD', targets: DEFAULT_TARGETS }),
+    }),
+    {
+      name: 'exchaing.converter.v1',
+      storage: createJSONStorage(() => AsyncStorage),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        // Drop assets that left the catalog, plus any duplicate of the base.
+        const seen = new Set<string>();
+        const targets = state.targets.filter((id) => {
+          if (seen.has(id) || id === state.base || !getAsset(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        const base = getAsset(state.base) ? state.base : 'USD';
+        if (targets.length !== state.targets.length || base !== state.base) {
+          useConverter.setState({ base, targets });
+        }
+      },
+    },
+  ),
+);

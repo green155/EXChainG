@@ -1,10 +1,53 @@
+import { requireAsset } from '../../src/domain/assets';
 import {
   decimalsFor,
+  formatAmount,
+  formatEnteredAmount,
   formatPct,
   formatRate,
   formatRelativeTime,
+  moneyDecimalsFor,
   parseAmount,
-} from '../src/domain/format';
+} from '../../src/domain/format';
+
+describe('money formatting', () => {
+  it('uses the currency minor unit, not rate precision', () => {
+    // A converted result is money: €91.82, not the rate-shaped €91.8200.
+    expect(formatAmount(91.82, requireAsset('EUR'))).toBe('€91.82');
+    expect(formatAmount(1234.5, requireAsset('USD'))).toBe('$1,234.50');
+  });
+
+  it('drops decimals for currencies that have no minor unit', () => {
+    expect(moneyDecimalsFor(15523, requireAsset('JPY'))).toBe(0);
+    expect(formatAmount(15523, requireAsset('JPY'))).toBe('¥15,523');
+  });
+
+  it('keeps significant digits below one whole unit, where minor units say nothing', () => {
+    // 0.001557 BTC must not collapse to 0.0016, and never to 0.00.
+    expect(formatAmount(0.001557, requireAsset('BTC'))).toBe('₿0.001557');
+    expect(formatAmount(0.04115, requireAsset('XAU'))).toBe('0.04115 XAU');
+  });
+
+  it('holds four decimals for whole units of crypto and metal', () => {
+    expect(moneyDecimalsFor(15.57, requireAsset('BTC'))).toBe(4);
+    expect(moneyDecimalsFor(2.5, requireAsset('XAU'))).toBe(4);
+  });
+});
+
+describe('formatEnteredAmount', () => {
+  it('echoes what was typed without inventing decimals', () => {
+    expect(formatEnteredAmount(100, requireAsset('USD'))).toBe('$100');
+    expect(formatEnteredAmount(1234.5, requireAsset('USD'))).toBe('$1,234.5');
+  });
+
+  it('uses the ticker when the asset has no glyph', () => {
+    expect(formatEnteredAmount(2, requireAsset('XAU'))).toBe('2 XAU');
+  });
+
+  it('handles missing input', () => {
+    expect(formatEnteredAmount(null)).toBe('—');
+  });
+});
 
 describe('decimalsFor', () => {
   it('keeps small rates readable without losing significant digits', () => {

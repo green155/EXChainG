@@ -128,7 +128,7 @@ export default function AddPairScreen() {
         visible={picking !== null}
         title={picking === 'base' ? 'Base asset' : 'Quote asset'}
         selected={picking === 'base' ? base : quote}
-        exclude={picking === 'base' ? quote : base}
+        exclude={picking === 'base' ? [quote] : [base]}
         onClose={() => setPicking(null)}
         onSelect={(asset) => {
           if (picking === 'base') setBase(asset.id);

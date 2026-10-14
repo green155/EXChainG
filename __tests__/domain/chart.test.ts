@@ -1,5 +1,5 @@
-import { buildPaths, decimate } from '../src/domain/chart';
-import { SeriesPoint } from '../src/domain/rates';
+import { buildPaths, decimate } from '../../src/domain/chart';
+import { SeriesPoint } from '../../src/domain/rates';
 
 const series = (values: number[]): SeriesPoint[] => values.map((v, i) => ({ t: i * 1000, v }));
 

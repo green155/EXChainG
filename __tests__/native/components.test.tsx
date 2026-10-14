@@ -7,8 +7,8 @@
  */
 
 import { render, screen } from '@testing-library/react-native';
-import { PairCard } from '../src/components/PairCard';
-import { PairQuote } from '../src/hooks/useRates';
+import { PairCard } from '../../src/components/PairCard';
+import { PairQuote } from '../../src/hooks/useRates';
 
 const quote = (overrides: Partial<PairQuote> = {}): PairQuote => ({
   pair: { base: 'EUR', quote: 'USD' },

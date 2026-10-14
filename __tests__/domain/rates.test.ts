@@ -1,4 +1,4 @@
-import { crossRate, divideSeries, pctChange, seriesStats } from '../src/domain/rates';
+import { crossRate, divideSeries, pctChange, seriesStats } from '../../src/domain/rates';
 
 describe('crossRate', () => {
   const prices = { USD: 1, EUR: 1.1, GBP: 1.28, BTC: 60000, XAU: 2400 };

@@ -15,10 +15,11 @@ import { AssetGlyph } from './AssetGlyph';
 
 const CLASS_ORDER: AssetClass[] = ['fiat', 'crypto', 'metal'];
 
-export function searchAssets(query: string, exclude?: string): Asset[] {
+export function searchAssets(query: string, exclude?: string[]): Asset[] {
   const needle = query.trim().toLowerCase();
+  const excluded = new Set(exclude ?? []);
   return ASSETS.filter((asset) => {
-    if (asset.id === exclude) return false;
+    if (excluded.has(asset.id)) return false;
     if (needle === '') return true;
     return (
       asset.code.toLowerCase().includes(needle) ||
@@ -38,8 +39,8 @@ export function AssetPicker({
   visible: boolean;
   title: string;
   selected?: string;
-  /** Asset already used on the other side of the pair. */
-  exclude?: string;
+  /** Assets already in use, hidden from the list. */
+  exclude?: string[];
   onSelect: (asset: Asset) => void;
   onClose: () => void;
 }) {
