@@ -21,11 +21,24 @@ export type Asset = {
   decimals: number;
   /** CoinGecko coin id — required for crypto, unused elsewhere. */
   coingeckoId?: string;
-  /** CoinGecko `vs_currency` code — required for metals (see coingecko source). */
+  /**
+   * CoinGecko `vs_currency` code. Set this for anything CoinGecko must price
+   * through its bridge: the metals, and currencies the ECB does not publish.
+   */
   coingeckoVs?: string;
   /** Unit label for metals, which are priced per troy ounce. */
   unit?: string;
+  /** Caveat shown on the pair screen when the price needs one. */
+  note?: string;
 };
+
+/**
+ * Currencies priced off crypto markets rather than a central bank carry real
+ * basis risk against the rate a bank would give you, so we say so.
+ */
+const CRYPTO_MARKET_NOTE =
+  'Not published by the ECB, so this rate comes from crypto markets and can ' +
+  'differ from official or bank rates.';
 
 const fiat: Asset[] = [
   { id: 'USD', code: 'USD', name: 'US Dollar', assetClass: 'fiat', symbol: '$', decimals: 4 },
@@ -59,6 +72,30 @@ const fiat: Asset[] = [
   { id: 'ZAR', code: 'ZAR', name: 'South African Rand', assetClass: 'fiat', decimals: 4 },
   { id: 'MXN', code: 'MXN', name: 'Mexican Peso', assetClass: 'fiat', symbol: '$', decimals: 4 },
   { id: 'BRL', code: 'BRL', name: 'Brazilian Real', assetClass: 'fiat', symbol: 'R$', decimals: 4 },
+
+  // Outside the ECB reference set: the ECB suspended RUB in March 2022 and has
+  // never published UAH. CoinGecko quotes both, so they are priced through its
+  // bridge instead — see src/sources/coingecko.ts.
+  {
+    id: 'UAH',
+    code: 'UAH',
+    name: 'Ukrainian Hryvnia',
+    assetClass: 'fiat',
+    symbol: '₴',
+    decimals: 4,
+    coingeckoVs: 'uah',
+    note: CRYPTO_MARKET_NOTE,
+  },
+  {
+    id: 'RUB',
+    code: 'RUB',
+    name: 'Russian Ruble',
+    assetClass: 'fiat',
+    symbol: '₽',
+    decimals: 4,
+    coingeckoVs: 'rub',
+    note: CRYPTO_MARKET_NOTE,
+  },
 ];
 
 const crypto: Asset[] = [

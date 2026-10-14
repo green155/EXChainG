@@ -1,4 +1,4 @@
-import { Asset, AssetClass } from '../domain/assets';
+import { Asset } from '../domain/assets';
 import { SeriesPoint } from '../domain/rates';
 
 /**
@@ -29,8 +29,17 @@ export interface PriceSource {
   /** Human-readable attribution shown in Settings. */
   label: string;
   homepage: string;
-  /** Asset classes this source can price. */
-  handles: AssetClass[];
+  /** Human summary of coverage, shown in Settings. */
+  covers: string;
+  /**
+   * Whether this source can price a given asset.
+   *
+   * Routing is per asset rather than per asset class because coverage does not
+   * split cleanly along class lines: the ECB publishes most currencies but not
+   * the ruble or the hryvnia. The first source in `SOURCES` that answers true
+   * wins, so order them most-authoritative first.
+   */
+  canPrice(asset: Asset): boolean;
   /** How long a quote stays fresh, in ms. FX moves daily; crypto moves always. */
   refreshMs: number;
   /** What the previous close means for this source, e.g. "24h" or "prev. ECB close". */

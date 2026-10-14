@@ -1,19 +1,24 @@
-import { Asset, AssetClass, NUMERAIRE, getAsset } from '../domain/assets';
+import { Asset, NUMERAIRE, getAsset } from '../domain/assets';
 import { UsdPrices } from '../domain/rates';
 import { PriceSource } from './types';
 import { coingeckoSource } from './coingecko';
 import { frankfurterSource } from './frankfurter';
 
-/** Register a new source here and the whole app picks it up. */
+/**
+ * Register a new source here and the whole app picks it up.
+ *
+ * Order is precedence: the first source that can price an asset gets it, so
+ * the central-bank feed comes before the crypto-market one.
+ */
 export const SOURCES: PriceSource[] = [frankfurterSource, coingeckoSource];
 
-export function sourceFor(assetClass: AssetClass): PriceSource | undefined {
-  return SOURCES.find((s) => s.handles.includes(assetClass));
+export function sourceFor(asset: Asset): PriceSource | undefined {
+  return SOURCES.find((s) => s.canPrice(asset));
 }
 
 export function sourceForAsset(assetId: string): PriceSource | undefined {
   const asset = getAsset(assetId);
-  return asset ? sourceFor(asset.assetClass) : undefined;
+  return asset ? sourceFor(asset) : undefined;
 }
 
 export type SourceBatch = {
@@ -32,7 +37,7 @@ export function groupBySource(assetIds: string[]): SourceBatch[] {
     if (id === NUMERAIRE) continue; // USD is 1 by definition.
     const asset = getAsset(id);
     if (!asset) continue;
-    const source = sourceFor(asset.assetClass);
+    const source = sourceFor(asset);
     if (!source) continue;
 
     const batch = batches.get(source.id);

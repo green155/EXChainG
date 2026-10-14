@@ -8,7 +8,13 @@
 import { requireAsset } from '../../src/domain/assets';
 import { coingeckoSource } from '../../src/sources/coingecko';
 import { frankfurterSource } from '../../src/sources/frankfurter';
-import { fetchUsdPrices, groupBySource, refreshIntervalFor } from '../../src/sources/registry';
+import {
+  SOURCES,
+  fetchUsdPrices,
+  groupBySource,
+  refreshIntervalFor,
+  sourceForAsset,
+} from '../../src/sources/registry';
 
 type Route = { match: string; body: unknown };
 
@@ -169,6 +175,81 @@ describe('coingecko source', () => {
 
     const quotes = await coingeckoSource.getUsdPrices([requireAsset('XAU')]);
     expect(quotes.XAU).toBeUndefined();
+  });
+
+  it('prices off-ECB currencies through the same bridge as the metals', async () => {
+    mockRoutes([
+      {
+        match: 'simple/price',
+        body: {
+          bitcoin: {
+            usd: 60000,
+            usd_24h_change: 2,
+            rub: 5_400_000,
+            rub_24h_change: 1,
+            uah: 2_400_000,
+          },
+        },
+      },
+    ]);
+
+    const quotes = await coingeckoSource.getUsdPrices([requireAsset('RUB'), requireAsset('UAH')]);
+    // 60000 USD per BTC / 5,400,000 RUB per BTC = USD per ruble.
+    expect(quotes.RUB.usd).toBeCloseTo(60000 / 5_400_000, 12);
+    expect(quotes.RUB.usdBefore).toBeCloseTo(60000 / 1.02 / (5_400_000 / 1.01), 12);
+    expect(quotes.UAH.usd).toBeCloseTo(60000 / 2_400_000, 12);
+    // No change field for UAH, so no previous close — but the rate still lands.
+    expect(quotes.UAH.usdBefore).toBeUndefined();
+  });
+
+  it('asks for every bridged vs-currency in a single request', async () => {
+    const calls = mockRoutes([{ match: 'simple/price', body }]);
+
+    await coingeckoSource.getUsdPrices([
+      requireAsset('RUB'),
+      requireAsset('UAH'),
+      requireAsset('XAU'),
+      requireAsset('BTC'),
+    ]);
+
+    expect(calls).toHaveLength(1);
+    for (const vs of ['rub', 'uah', 'xau', 'usd']) expect(calls[0]).toContain(vs);
+  });
+});
+
+describe('source routing', () => {
+  it('sends ECB currencies to Frankfurter', () => {
+    for (const code of ['EUR', 'GBP', 'JPY', 'PLN', 'TRY']) {
+      expect(sourceForAsset(code)?.id).toBe('frankfurter');
+    }
+  });
+
+  it('routes currencies the ECB does not publish to CoinGecko', () => {
+    // The ECB suspended RUB in 2022 and never published UAH; asking
+    // Frankfurter for either fails the whole request.
+    expect(sourceForAsset('RUB')?.id).toBe('coingecko');
+    expect(sourceForAsset('UAH')?.id).toBe('coingecko');
+    expect(frankfurterSource.canPrice(requireAsset('RUB'))).toBe(false);
+    expect(frankfurterSource.canPrice(requireAsset('UAH'))).toBe(false);
+  });
+
+  it('routes crypto and metals to CoinGecko', () => {
+    for (const code of ['BTC', 'ETH', 'XAU', 'XAG']) {
+      expect(sourceForAsset(code)?.id).toBe('coingecko');
+    }
+  });
+
+  it('warns about provenance on the crypto-priced currencies', () => {
+    // These are visibly caveated in the UI; losing the note would hide that a
+    // ruble rate came off a crypto exchange rather than a central bank.
+    expect(requireAsset('RUB').note).toBeTruthy();
+    expect(requireAsset('UAH').note).toBeTruthy();
+    expect(requireAsset('EUR').note).toBeUndefined();
+  });
+
+  it('prefers the central bank when both sources could serve an asset', () => {
+    // Frankfurter is registered first, so ECB currencies never fall through.
+    expect(SOURCES[0].id).toBe('frankfurter');
   });
 });
 

@@ -1,16 +1,18 @@
 /**
  * CoinGecko — crypto spot prices, free, no API key.
  *
- * It also carries gold and silver, which is why this one source handles both
- * `crypto` and `metal`. CoinGecko has no metals endpoint as such; what it has
- * is `xau` and `xag` among its `vs_currencies`. So we price a bridge coin in
- * both USD and XAU and divide:
+ * It also prices anything listed among its `vs_currencies`, which is how this
+ * one source covers gold, silver, and the currencies the ECB does not publish
+ * (the ruble and the hryvnia). CoinGecko has no endpoint for those directly;
+ * what it has is a coin quoted in each of them. So we price a bridge coin in
+ * both USD and the target and divide:
  *
  *     USD per troy oz of gold = (BTC priced in USD) / (BTC priced in XAU)
+ *     USD per ruble           = (BTC priced in USD) / (BTC priced in RUB)
  *
- * The bridge cancels out, leaving a real spot metal price from a keyless
- * endpoint. Swapping in a dedicated metals feed later means rewriting this file
- * only — nothing above the source layer knows the difference.
+ * The bridge cancels out, leaving a real price from a keyless endpoint. The
+ * caveat is provenance, not arithmetic: these come off crypto markets, so they
+ * can drift from official rates — which is why such assets carry a `note`.
  *
  * Docs: https://docs.coingecko.com/reference/introduction
  */
@@ -55,7 +57,9 @@ export const coingeckoSource: PriceSource = {
   id: 'coingecko',
   label: 'CoinGecko',
   homepage: 'https://www.coingecko.com',
-  handles: ['crypto', 'metal'],
+  covers: 'Crypto, metals, and currencies outside the ECB set',
+  canPrice: (asset) =>
+    Boolean(asset.coingeckoVs) || (asset.assetClass === 'crypto' && Boolean(asset.coingeckoId)),
   // Crypto trades around the clock. A minute keeps it live without tripping the
   // free tier's rate limit.
   refreshMs: 60 * 1000,
@@ -63,14 +67,15 @@ export const coingeckoSource: PriceSource = {
 
   async getUsdPrices(assets, signal) {
     const coins = assets.filter((a) => a.assetClass === 'crypto' && a.coingeckoId);
-    const metals = assets.filter((a) => a.assetClass === 'metal' && a.coingeckoVs);
-    if (coins.length === 0 && metals.length === 0) return {};
+    // Everything priced by dividing two quotes of the same bridge coin.
+    const bridged = assets.filter((a) => a.coingeckoVs);
+    if (coins.length === 0 && bridged.length === 0) return {};
 
     const ids = new Set(coins.map((a) => a.coingeckoId as string));
     const vs = new Set(['usd']);
-    if (metals.length > 0) {
+    if (bridged.length > 0) {
       ids.add(BRIDGE_COIN);
-      for (const metal of metals) vs.add(metal.coingeckoVs as string);
+      for (const asset of bridged) vs.add(asset.coingeckoVs as string);
     }
 
     const query =
@@ -87,23 +92,23 @@ export const coingeckoSource: PriceSource = {
       quotes[coin.id] = { usd, usdBefore: rewind(usd, entry?.usd_24h_change) };
     }
 
-    if (metals.length > 0) {
+    if (bridged.length > 0) {
       const bridge = data[BRIDGE_COIN];
       const bridgeUsd = bridge?.usd;
       const bridgeUsdBefore = rewind(bridgeUsd, bridge?.usd_24h_change);
 
-      for (const metal of metals) {
-        const vsKey = metal.coingeckoVs as string;
-        const bridgeInMetal = bridge?.[vsKey];
-        if (!isPositive(bridgeUsd) || !isPositive(bridgeInMetal)) continue;
+      for (const asset of bridged) {
+        const vsKey = asset.coingeckoVs as string;
+        const bridgeInTarget = bridge?.[vsKey];
+        if (!isPositive(bridgeUsd) || !isPositive(bridgeInTarget)) continue;
 
         // The bridge coin cancels: (USD per BTC) / (XAU per BTC) = USD per XAU.
-        const bridgeInMetalBefore = rewind(bridgeInMetal, bridge?.[`${vsKey}_24h_change`]);
-        quotes[metal.id] = {
-          usd: bridgeUsd / bridgeInMetal,
+        const bridgeInTargetBefore = rewind(bridgeInTarget, bridge?.[`${vsKey}_24h_change`]);
+        quotes[asset.id] = {
+          usd: bridgeUsd / bridgeInTarget,
           usdBefore:
-            isPositive(bridgeUsdBefore) && isPositive(bridgeInMetalBefore)
-              ? (bridgeUsdBefore as number) / (bridgeInMetalBefore as number)
+            isPositive(bridgeUsdBefore) && isPositive(bridgeInTargetBefore)
+              ? (bridgeUsdBefore as number) / (bridgeInTargetBefore as number)
               : undefined,
         };
       }
@@ -119,7 +124,7 @@ export const coingeckoSource: PriceSource = {
       return toSeries(data.prices);
     }
 
-    if (asset.assetClass === 'metal' && asset.coingeckoVs) {
+    if (asset.coingeckoVs) {
       // Same bridge trick as above, applied point by point.
       const [inUsd, inMetal] = await Promise.all([
         fetchJson<MarketChartResponse>(

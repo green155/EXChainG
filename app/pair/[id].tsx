@@ -60,6 +60,12 @@ export default function PairDetailScreen() {
   const chartColor = directionColor(stats?.changePct ?? quote?.changePct);
   const chartWidth = width - spacing.lg * 2;
 
+  // Provenance caveats from either leg, e.g. a currency the ECB does not
+  // publish that we price off crypto markets instead.
+  const notes = [
+    ...new Set([baseAsset.note, quoteAsset.note].filter((n): n is string => Boolean(n))),
+  ];
+
   // The numeraire is 1 by definition and is never fetched, so crediting its
   // source would name a feed that contributed nothing to this pair.
   const sourceLabels = [
@@ -201,6 +207,18 @@ export default function PairDetailScreen() {
           </Pressable>
         </View>
 
+        {notes.length > 0 && (
+          <View
+            style={[
+              styles.noteCard,
+              { backgroundColor: `${theme.classMetal}14`, borderColor: `${theme.classMetal}33` },
+            ]}
+          >
+            <Ionicons name="information-circle-outline" size={16} color={theme.classMetal} />
+            <Text style={[styles.noteText, { color: theme.textMuted }]}>{notes.join(' ')}</Text>
+          </View>
+        )}
+
         <Text style={[styles.attribution, { color: theme.textFaint }]}>
           Rates from {sourceLabels.join(' and ')}. Indicative mid-market prices, not a dealing quote.
         </Text>
@@ -290,5 +308,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  noteCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  noteText: { flex: 1, fontSize: 12, lineHeight: 17 },
   attribution: { fontSize: 11, marginTop: spacing.xl, lineHeight: 16, textAlign: 'center' },
 });

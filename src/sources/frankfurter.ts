@@ -14,6 +14,19 @@ import { PriceSource, UsdQuotes, fetchJson } from './types';
 
 const HOSTS = ['https://api.frankfurter.app', 'https://api.frankfurter.dev/v1'];
 
+/**
+ * The ECB reference set, which is narrower than people expect: RUB was
+ * suspended in March 2022 and UAH has never been in it. Asking for a symbol
+ * outside this list fails the whole request, so anything missing here has to be
+ * routed to another source.
+ */
+const ECB_CURRENCIES = new Set([
+  'AUD', 'BGN', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP',
+  'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JPY', 'KRW', 'MXN', 'MYR',
+  'NOK', 'NZD', 'PHP', 'PLN', 'RON', 'SEK', 'SGD', 'THB', 'TRY', 'USD',
+  'ZAR',
+]);
+
 function urls(path: string): string[] {
   return HOSTS.map((host) => `${host}${path}`);
 }
@@ -37,7 +50,8 @@ export const frankfurterSource: PriceSource = {
   id: 'frankfurter',
   label: 'Frankfurter (European Central Bank)',
   homepage: 'https://frankfurter.dev',
-  handles: ['fiat'],
+  covers: 'Currencies (ECB reference set)',
+  canPrice: (asset) => asset.assetClass === 'fiat' && ECB_CURRENCIES.has(asset.code),
   // ECB publishes daily; ten minutes is plenty and keeps the endpoint happy.
   refreshMs: 10 * 60 * 1000,
   changeWindowLabel: 'vs prev. ECB close',

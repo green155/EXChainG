@@ -95,7 +95,7 @@ export default function SettingsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.rowLabel, { color: theme.text }]}>{source.label}</Text>
                 <Text style={[styles.rowHint, { color: theme.textMuted }]}>
-                  {source.handles.join(', ')} · refreshes every{' '}
+                  {source.covers} · refreshes every{' '}
                   {source.refreshMs >= 60_000
                     ? `${Math.round(source.refreshMs / 60_000)} min`
                     : `${Math.round(source.refreshMs / 1000)}s`}

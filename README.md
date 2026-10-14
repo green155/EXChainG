@@ -28,7 +28,10 @@ Your computer and phone need to be on the same Wi-Fi. If they aren't, run
   refresh; tap *Edit* to remove pairs, *+* to add one.
 - **Pair detail** — tap any pair for a 1D–1Y chart, the high/low for the range,
   and the inverse rate.
-- **Convert** — type an amount, get it converted between any two assets.
+- **Convert** — type an amount once and see it in every currency you follow at
+  the same time: euros, yen, bitcoin and gold side by side. Tap any row to
+  convert *from* that currency instead, carrying the value with you. Add or
+  remove target currencies freely.
 - **Settings** — light/dark theme, auto-refresh, haptics, and a toggle for
   whether green means up (the East Asian convention is the reverse).
 
@@ -55,8 +58,14 @@ network calls, and the converter and charts read the same cache.
 
 | Source | Covers | Refresh | Key needed |
 | --- | --- | --- | --- |
-| [Frankfurter](https://frankfurter.dev) (ECB) | Currencies | 10 min | No |
-| [CoinGecko](https://www.coingecko.com) | Crypto, gold, silver | 60 s | No |
+| [Frankfurter](https://frankfurter.dev) (ECB) | The ECB reference currencies | 10 min | No |
+| [CoinGecko](https://www.coingecko.com) | Crypto, gold, silver, and currencies outside the ECB set | 60 s | No |
+
+Routing is per asset, not per asset class, because coverage does not split
+along class lines. The ECB reference set is narrower than people expect — it
+suspended **RUB** in March 2022 and has never published **UAH** — so those two
+are priced by CoinGecko instead. The first source in `SOURCES` that can price
+an asset wins, and the central bank is listed first.
 
 A source failing degrades only its own asset class — if CoinGecko is down, the
 currency pairs still update, and the app says which feed is stale rather than
@@ -70,11 +79,16 @@ both USD and XAU and divides, cancelling the coin out:
 USD per troy oz of gold = (BTC priced in USD) / (BTC priced in XAU)
 ```
 
-That yields a real spot metal price from a keyless endpoint. It is accurate
-enough to watch, but it inherits CoinGecko's metal reference rather than coming
-from a metals exchange. If you later want a dedicated feed (Metals-API, Twelve
-Data), replace `src/sources/coingecko.ts` and nothing above the source layer
-changes.
+The same division prices the ruble and the hryvnia, using `rub` and `uah` in
+place of `xau`.
+
+That yields a real price from a keyless endpoint. The caveat is provenance
+rather than arithmetic: these rates come off crypto markets, so they can drift
+from official or bank rates — materially so for a currency under capital
+controls. Assets priced this way carry a `note` that the app shows on the pair
+screen, so the number is never presented as something it isn't. If you later
+want a dedicated feed (Metals-API, Twelve Data, a bank FX API), replace
+`src/sources/coingecko.ts` and nothing above the source layer changes.
 
 Rates are indicative mid-market prices. They exclude any spread or fees, so
 they are not what you would actually be dealt.
@@ -114,22 +128,46 @@ covered by fast tests that run anywhere.
 ## Development
 
 ```bash
-npm test          # 67 tests: rate math, formatting, source adapters, rendering
+npm test          # 92 tests: rate math, formatting, source adapters, rendering
 npm run typecheck # tsc --noEmit
 npm start         # dev server + QR code
 ```
+
+Tests are split by what they need at runtime: `__tests__/domain` runs the pure
+logic on plain Node, `__tests__/native` uses the Expo preset for components and
+the AsyncStorage-backed stores.
+
+If your phone can't load the app, start with `npx expo start --tunnel`. The
+default LAN address is unreachable from mobile data, and also from a phone on
+the same Wi-Fi when the dev server runs under WSL2.
 
 The source adapters are tested against recorded response shapes, so if
 CoinGecko or Frankfurter change their JSON, `__tests__/sources.test.ts` is what
 fails first.
 
-## Shipping to the app stores
+## Building an APK
 
-The project is store-ready but not submitted. When you want to:
+Expo Go is fine for development, but an APK is a real installable app that
+runs without a dev server. The build happens on Expo's servers, so no Android
+SDK is needed locally:
 
 ```bash
 npm install -g eas-cli
-eas build --platform ios      # or android
+eas login                              # a free Expo account
+eas build --platform android --profile preview
+```
+
+The `preview` profile in `eas.json` emits an **APK** rather than an AAB, which
+is what you want for sideloading. When the build finishes the CLI prints a
+download link — open it on the phone and install (Android will ask you to allow
+installs from that source). The first build takes 10–20 minutes in the free
+queue and prompts to generate a signing keystore; let it.
+
+## Shipping to the app stores
+
+```bash
+eas build --platform android --profile production   # AAB for Play
+eas build --platform ios --profile production
 eas submit
 ```
 
