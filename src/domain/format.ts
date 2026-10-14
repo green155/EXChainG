@@ -16,8 +16,10 @@ export function decimalsFor(value: number, hint?: number): number {
   if (abs >= 1000) return 2;
   if (abs >= 100) return Math.min(hint ?? 3, 3);
   if (abs >= 1) return hint ?? 4;
-  if (abs >= 0.01) return Math.max(hint ?? 4, 5);
-  // Below 0.01, keep four significant digits: 0.00012345 -> 0.0001235
+  // Below 1, hold four significant digits by counting the leading zeros:
+  // 0.8802 -> 4 places, 0.02341 -> 5, 0.00012345 -> 7. Anything coarser either
+  // breaks the four-decimal FX convention on sub-1 pairs like USD/CHF or
+  // collapses a small cross to "0.0000".
   const leadingZeros = Math.floor(-Math.log10(abs));
   return Math.min(leadingZeros + 4, 12);
 }

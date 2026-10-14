@@ -16,6 +16,17 @@ describe('decimalsFor', () => {
     expect(decimalsFor(60123.45)).toBe(2);
     expect(decimalsFor(151.32)).toBe(3);
   });
+
+  it('quotes a sub-1 major to four places, like the pairs above it in the list', () => {
+    // USD/CHF at 0.8802 must not render as 0.88020 beside EUR/USD at 1.0891.
+    expect(decimalsFor(0.8802)).toBe(4);
+    expect(decimalsFor(0.7854)).toBe(4);
+  });
+
+  it('adds places as the value shrinks, holding four significant digits', () => {
+    expect(decimalsFor(0.02341)).toBe(5);
+    expect(decimalsFor(0.00041152)).toBe(7);
+  });
 });
 
 describe('formatRate', () => {
@@ -25,6 +36,10 @@ describe('formatRate', () => {
 
   it('groups thousands for crypto', () => {
     expect(formatRate(61234.5)).toBe('61,234.50');
+  });
+
+  it('renders a sub-1 major consistently with the rest of a watchlist', () => {
+    expect(formatRate(0.8802)).toBe('0.8802');
   });
 
   it('keeps four significant digits on a tiny cross', () => {

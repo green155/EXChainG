@@ -185,13 +185,24 @@ const styles = StyleSheet.create({
   assetCode: { fontSize: 15, fontWeight: '700' },
   input: {
     flex: 1,
+    // A flex item defaults to min-width:auto, so a text field refuses to shrink
+    // below its intrinsic width and overflows the row instead of fitting it —
+    // which pushes right-aligned digits clean off the side of the screen.
+    minWidth: 0,
     fontSize: 30,
     fontWeight: '700',
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
     padding: 0,
   },
-  result: { flex: 1, fontSize: 30, fontWeight: '700', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  result: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 30,
+    fontWeight: '700',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
   swapRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   swapLine: { flex: 1, height: StyleSheet.hairlineWidth },
   swapButton: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Chart } from '../../src/components/Chart';
 import { PairGlyph } from '../../src/components/AssetGlyph';
-import { requireAsset } from '../../src/domain/assets';
+import { NUMERAIRE, requireAsset } from '../../src/domain/assets';
 import { formatAxisDate, formatPct, formatRate, formatRelativeTime } from '../../src/domain/format';
 import { invertPair, pairKey, parsePairKey } from '../../src/domain/pair';
 import { seriesStats } from '../../src/domain/rates';
@@ -60,9 +60,12 @@ export default function PairDetailScreen() {
   const chartColor = directionColor(stats?.changePct ?? quote?.changePct);
   const chartWidth = width - spacing.lg * 2;
 
+  // The numeraire is 1 by definition and is never fetched, so crediting its
+  // source would name a feed that contributed nothing to this pair.
   const sourceLabels = [
     ...new Set(
       [pair.base, pair.quote]
+        .filter((assetId) => assetId !== NUMERAIRE)
         .map((assetId) => sourceForAsset(assetId)?.label)
         .filter((label): label is string => Boolean(label)),
     ),
