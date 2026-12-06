@@ -96,6 +96,40 @@ const fiat: Asset[] = [
     coingeckoVs: 'rub',
     note: CRYPTO_MARKET_NOTE,
   },
+
+  // Also outside the ECB set, and priced through the same CoinGecko bridge.
+  // Each was checked against the live endpoint before being listed here: the
+  // pegged ones land on their peg to four decimal places, which is what says
+  // the bridge is returning a real market rather than noise.
+  //
+  // Currencies with hundreds or thousands to the dollar are shown to two
+  // decimals, like the yen and the won already are; four would be digits
+  // nobody reads.
+  { id: 'TWD', code: 'TWD', name: 'New Taiwan Dollar', assetClass: 'fiat', symbol: '$', decimals: 4, coingeckoVs: 'twd', note: CRYPTO_MARKET_NOTE },
+  { id: 'AED', code: 'AED', name: 'UAE Dirham', assetClass: 'fiat', decimals: 4, coingeckoVs: 'aed', note: CRYPTO_MARKET_NOTE },
+  { id: 'SAR', code: 'SAR', name: 'Saudi Riyal', assetClass: 'fiat', decimals: 4, coingeckoVs: 'sar', note: CRYPTO_MARKET_NOTE },
+  { id: 'VND', code: 'VND', name: 'Vietnamese Dong', assetClass: 'fiat', symbol: '₫', decimals: 2, coingeckoVs: 'vnd', note: CRYPTO_MARKET_NOTE },
+  { id: 'PKR', code: 'PKR', name: 'Pakistani Rupee', assetClass: 'fiat', symbol: '₨', decimals: 2, coingeckoVs: 'pkr', note: CRYPTO_MARKET_NOTE },
+  { id: 'BDT', code: 'BDT', name: 'Bangladeshi Taka', assetClass: 'fiat', symbol: '৳', decimals: 2, coingeckoVs: 'bdt', note: CRYPTO_MARKET_NOTE },
+  { id: 'LKR', code: 'LKR', name: 'Sri Lankan Rupee', assetClass: 'fiat', decimals: 2, coingeckoVs: 'lkr', note: CRYPTO_MARKET_NOTE },
+  { id: 'NGN', code: 'NGN', name: 'Nigerian Naira', assetClass: 'fiat', symbol: '₦', decimals: 2, coingeckoVs: 'ngn', note: CRYPTO_MARKET_NOTE },
+  { id: 'CLP', code: 'CLP', name: 'Chilean Peso', assetClass: 'fiat', symbol: '$', decimals: 2, coingeckoVs: 'clp', note: CRYPTO_MARKET_NOTE },
+  {
+    id: 'ARS',
+    code: 'ARS',
+    name: 'Argentine Peso',
+    assetClass: 'fiat',
+    symbol: '$',
+    decimals: 2,
+    coingeckoVs: 'ars',
+    // The general caveat understates this one. Argentina has run an official
+    // rate alongside a parallel one for years, and a crypto-market quote
+    // tracks the latter, so the gap here can be large rather than marginal.
+    note:
+      'Priced from crypto markets rather than a central bank. Argentina’s ' +
+      'official and parallel rates can differ widely, so treat this as the ' +
+      'market rate, not the official one.',
+  },
 ];
 
 const crypto: Asset[] = [

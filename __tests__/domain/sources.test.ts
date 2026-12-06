@@ -5,7 +5,7 @@
  * fail first.
  */
 
-import { requireAsset } from '../../src/domain/assets';
+import { ASSETS, requireAsset } from '../../src/domain/assets';
 import { coingeckoSource } from '../../src/sources/coingecko';
 import { frankfurterSource } from '../../src/sources/frankfurter';
 import {
@@ -13,6 +13,7 @@ import {
   fetchUsdPrices,
   groupBySource,
   refreshIntervalFor,
+  sourceFor,
   sourceForAsset,
 } from '../../src/sources/registry';
 
@@ -245,6 +246,52 @@ describe('source routing', () => {
     expect(requireAsset('RUB').note).toBeTruthy();
     expect(requireAsset('UAH').note).toBeTruthy();
     expect(requireAsset('EUR').note).toBeUndefined();
+  });
+
+  // The checks above name specific currencies. These hold for the whole
+  // catalogue, so a currency added later is covered without editing a test.
+
+  it('can price every asset in the catalogue', () => {
+    for (const asset of ASSETS) {
+      expect({ id: asset.id, source: sourceFor(asset)?.id }).toEqual({
+        id: asset.id,
+        source: expect.any(String),
+      });
+    }
+  });
+
+  it('gives every bridged asset the vs-currency its own code implies', () => {
+    // A typo here would not break routing -- the asset still looks bridged --
+    // it would just never come back with a price. CoinGecko names these after
+    // the currency code, so the two have to agree.
+    for (const asset of ASSETS) {
+      if (!asset.coingeckoVs) continue;
+      expect(asset.coingeckoVs).toBe(asset.code.toLowerCase());
+    }
+  });
+
+  it('caveats every currency priced off crypto markets', () => {
+    for (const asset of ASSETS) {
+      if (asset.assetClass !== 'fiat') continue;
+      const viaCrypto = sourceFor(asset)?.id === 'coingecko';
+      // A note on a central-bank rate would be noise; its absence on a
+      // crypto-sourced one hides where the number came from.
+      expect({ id: asset.id, caveated: Boolean(asset.note) }).toEqual({
+        id: asset.id,
+        caveated: viaCrypto,
+      });
+    }
+  });
+
+  it('routes a fiat asset to Frankfurter exactly when it has no bridge', () => {
+    for (const asset of ASSETS) {
+      if (asset.assetClass !== 'fiat' || asset.id === 'USD') continue;
+      const expected = asset.coingeckoVs ? 'coingecko' : 'frankfurter';
+      expect({ id: asset.id, source: sourceFor(asset)?.id }).toEqual({
+        id: asset.id,
+        source: expected,
+      });
+    }
   });
 
   it('prefers the central bank when both sources could serve an asset', () => {
