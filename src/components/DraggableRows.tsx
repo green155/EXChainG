@@ -1,0 +1,236 @@
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, LayoutChangeEvent, PanResponder, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useSettings } from '../store/settings';
+
+/**
+ * A list whose rows can be dragged into a new order.
+ *
+ * Used only while editing, and deliberately so: the ordinary list stays a
+ * FlatList and is not touched by any of this. Dragging shares its axis with
+ * scrolling, which is the hard part of the problem, and confining it to edit
+ * mode means a misbehaving drag cannot spoil reading rates.
+ *
+ * Built on PanResponder, like the swipe-to-delete, because the project
+ * carries neither gesture-handler nor reanimated.
+ *
+ * Rows are absolutely positioned by index and nudged with transforms, so the
+ * list needs them all the same height. It measures the first one rather than
+ * assuming a number, which keeps it right when the system font grows.
+ *
+ * Dragging is a pointing gesture and invisible to a screen reader, so the
+ * arrows stay. This is the quick way, not the only way.
+ */
+
+/** Movement before a touch counts as a drag rather than a tap on a button. */
+const DRAG_THRESHOLD = 6;
+
+export function DraggableRows<T>({
+  data,
+  keyExtractor,
+  renderItem,
+  onMove,
+  gap = 0,
+}: {
+  data: T[];
+  keyExtractor: (item: T, index: number) => string;
+  renderItem: (item: T, index: number, dragging: boolean) => ReactNode;
+  onMove: (from: number, to: number) => void;
+  /** Vertical space between rows, matched to the list it replaces. */
+  gap?: number;
+}) {
+  const haptics = useSettings((s) => s.haptics);
+
+  const [rowHeight, setRowHeight] = useState(0);
+  const [dragging, setDragging] = useState<number | null>(null);
+
+  const slot = rowHeight + gap;
+
+  // One offset per row. The dragged row follows the finger; the rest step
+  // aside by exactly one slot.
+  const offsets = useRef<Animated.Value[]>([]);
+  if (offsets.current.length !== data.length) {
+    offsets.current = data.map((_, i) => offsets.current[i] ?? new Animated.Value(0));
+  }
+
+  // Read inside the responder, which is created once and would otherwise
+  // close over the first render's values.
+  const live = useRef({ data, slot, onMove, haptics });
+  live.current = { data, slot, onMove, haptics };
+
+  const dragIndex = useRef<number | null>(null);
+  const lastTarget = useRef<number | null>(null);
+
+  const targetFor = (from: number, dy: number) => {
+    const { data: rows, slot: s } = live.current;
+    if (s <= 0) return from;
+    return Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / s)));
+  };
+
+  /** Shift every row that the dragged one has passed over. */
+  const layOut = useCallback((from: number, target: number) => {
+    const { slot: s } = live.current;
+    offsets.current.forEach((value, j) => {
+      if (j === from) return;
+      let shift = 0;
+      if (j > from && j <= target) shift = -s;
+      else if (j < from && j >= target) shift = s;
+      Animated.spring(value, {
+        toValue: shift,
+        useNativeDriver: true,
+        bounciness: 0,
+        speed: 20,
+      }).start();
+    });
+  }, []);
+
+  // Built once per row position and kept. Handing a view a freshly built
+  // responder on every render risks pulling it out from under a gesture that
+  // is already in progress.
+  const responders = useRef<ReturnType<typeof PanResponder.create>[]>([]);
+
+  const makeResponder = (index: number) =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        // Vertical and past the threshold, so a tap on an arrow still lands.
+        Math.abs(g.dy) > DRAG_THRESHOLD && Math.abs(g.dy) > Math.abs(g.dx),
+
+      onPanResponderGrant: () => {
+        dragIndex.current = index;
+        lastTarget.current = index;
+        setDragging(index);
+        if (live.current.haptics) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        }
+      },
+
+      onPanResponderMove: (_, g) => {
+        const from = dragIndex.current;
+        if (from == null) return;
+        offsets.current[from]?.setValue(g.dy);
+
+        const target = targetFor(from, g.dy);
+        if (target !== lastTarget.current) {
+          lastTarget.current = target;
+          layOut(from, target);
+          // A tick each time the row crosses into a new slot, so the order
+          // can be felt without watching it.
+          if (live.current.haptics) Haptics.selectionAsync().catch(() => {});
+        }
+      },
+
+      onPanResponderRelease: (_, g) => {
+        const from = dragIndex.current;
+        dragIndex.current = null;
+        setDragging(null);
+        if (from == null) return;
+
+        const target = targetFor(from, g.dy);
+        // Clear every offset before the data reorders, or the rows would
+        // animate from their shifted positions into their new ones.
+        offsets.current.forEach((v) => v.setValue(0));
+        lastTarget.current = null;
+        if (target !== from) live.current.onMove(from, target);
+      },
+
+      onPanResponderTerminate: () => {
+        dragIndex.current = null;
+        lastTarget.current = null;
+        setDragging(null);
+        offsets.current.forEach((v) =>
+          Animated.spring(v, { toValue: 0, useNativeDriver: true }).start(),
+        );
+      },
+    });
+
+  const responderFor = (index: number) => {
+    responders.current[index] ??= makeResponder(index);
+    return responders.current[index];
+  };
+
+  const measure = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > 0 && Math.abs(h - rowHeight) > 0.5) setRowHeight(h);
+  };
+
+  // Before the first measurement the rows are laid out normally, which is
+  // also what renders them so they can be measured.
+  const positioned = rowHeight > 0;
+
+  return (
+    <View style={positioned ? { height: slot * data.length - gap } : undefined}>
+      {data.map((item, index) => {
+        const isDragged = dragging === index;
+        return (
+          <Animated.View
+            key={keyExtractor(item, index)}
+            onLayout={index === 0 ? measure : undefined}
+            {...responderFor(index).panHandlers}
+            style={[
+              positioned && { position: 'absolute', left: 0, right: 0, top: index * slot },
+              !positioned && index > 0 && { marginTop: gap },
+              {
+                transform: [{ translateY: offsets.current[index] ?? new Animated.Value(0) }],
+                // The dragged row rides above the others.
+                zIndex: isDragged ? 2 : 1,
+                elevation: isDragged ? 6 : 0,
+              },
+            ]}
+          >
+            <Wiggle index={index} paused={dragging != null}>
+              {renderItem(item, index, isDragged)}
+            </Wiggle>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * The small rocking motion that says a row can be picked up.
+ *
+ * Phase is derived from the index so neighbours are out of step; in unison it
+ * reads as the whole list vibrating rather than each row being loose. The
+ * dragged row holds still, since it is already following a finger.
+ *
+ * Rotation on its own view, driven natively, so it composes with the
+ * JS-driven translation on the view outside it.
+ */
+function Wiggle({
+  index,
+  paused,
+  children,
+}: {
+  index: number;
+  paused: boolean;
+  children: ReactNode;
+}) {
+  const t = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (paused) {
+      t.stopAnimation();
+      Animated.timing(t, { toValue: 0, duration: 90, useNativeDriver: true }).start();
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, { toValue: 1, duration: 130, useNativeDriver: true }),
+        Animated.timing(t, { toValue: -1, duration: 130, useNativeDriver: true }),
+      ]),
+    );
+    const delay = setTimeout(() => loop.start(), (index % 3) * 45);
+    return () => {
+      clearTimeout(delay);
+      loop.stop();
+    };
+  }, [paused, index, t]);
+
+  const rotate = t.interpolate({
+    inputRange: [-1, 1],
+    outputRange: ['-0.55deg', '0.55deg'],
+  });
+
+  return <Animated.View style={{ transform: [{ rotate }] }}>{children}</Animated.View>;
+}

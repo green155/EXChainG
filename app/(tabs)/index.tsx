@@ -8,10 +8,12 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { DraggableRows } from '../../src/components/DraggableRows';
 import { PairCard } from '../../src/components/PairCard';
 import { Screen } from '../../src/components/Screen';
 import { SwipeableRow } from '../../src/components/SwipeableRow';
@@ -134,6 +136,34 @@ export default function RatesScreen() {
         </View>
       )}
 
+      {editing ? (
+        // Editing swaps the list for a draggable one. The FlatList stays
+        // exactly as it was for reading rates, so nothing about dragging can
+        // reach the screen people actually spend their time on.
+        <ScrollView contentContainerStyle={styles.list}>
+          <DraggableRows
+            data={quotes}
+            keyExtractor={(item) => item.key}
+            gap={spacing.sm}
+            onMove={move}
+            renderItem={(item, index) => (
+              <PairCard
+                quote={item}
+                editing
+                loading={query.isLoading}
+                // Tapping is off while arranging: the whole row is the thing
+                // being dragged, so it cannot also be a link.
+                onPress={() => {}}
+                onRemove={() => onRemove(index)}
+                onMoveUp={() => move(index, index - 1)}
+                onMoveDown={() => move(index, index + 1)}
+                canMoveUp={index > 0}
+                canMoveDown={index < quotes.length - 1}
+              />
+            )}
+          />
+        </ScrollView>
+      ) : (
       <FlatList
         data={quotes}
         keyExtractor={(item) => item.key}
@@ -149,23 +179,11 @@ export default function RatesScreen() {
           />
         }
         renderItem={({ item, index }) => (
-          <SwipeableRow
-            onDelete={() => onRemove(index)}
-            deleteLabel="Remove"
-            // While editing, the minus button is the affordance on offer;
-            // having both live at once makes the row feel unpredictable.
-            enabled={!editing}
-          >
+          <SwipeableRow onDelete={() => onRemove(index)} deleteLabel="Remove">
             <PairCard
               quote={item}
-              editing={editing}
               loading={query.isLoading}
               onPress={() => router.push(`/pair/${encodeURIComponent(pairKey(item.pair))}`)}
-              onRemove={() => onRemove(index)}
-              onMoveUp={() => move(index, index - 1)}
-              onMoveDown={() => move(index, index + 1)}
-              canMoveUp={index > 0}
-              canMoveDown={index < quotes.length - 1}
             />
           </SwipeableRow>
         )}
@@ -202,6 +220,7 @@ export default function RatesScreen() {
           ) : null
         }
       />
+      )}
 
       <UndoBar
         message={undo ? `${pairKey(undo.pair)} removed` : null}
