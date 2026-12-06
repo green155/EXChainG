@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { BUILD_LABEL } from '../../src/buildInfo';
 import { Screen } from '../../src/components/Screen';
 import { SOURCES } from '../../src/sources/registry';
 import { ThemePreference, useSettings } from '../../src/store/settings';
@@ -135,7 +136,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Text style={[styles.footer, { color: theme.textFaint }]}>
-          EXChainG {Constants.expoConfig?.version ?? ''}
+          EXChainG {Constants.expoConfig?.version ?? ''} · {BUILD_LABEL}
           {'\n'}
           Rates are indicative mid-market prices for information only — they are not a dealing
           quote and exclude any spread or fees.
