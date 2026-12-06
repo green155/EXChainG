@@ -20,7 +20,7 @@ import { Pair } from '../../src/domain/pair';
 import { usePairQuotes } from '../../src/hooks/useRates';
 import { useConverter } from '../../src/store/converter';
 import { useSettings } from '../../src/store/settings';
-import { radius, spacing, useTheme } from '../../src/theme';
+import { DENSE_SCALE, TITLE_SCALE, radius, spacing, useTheme } from '../../src/theme';
 
 const QUICK_AMOUNTS = [10, 100, 1000, 10000];
 
@@ -66,7 +66,9 @@ export default function ConvertScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>Convert</Text>
+            <Text style={[styles.title, { color: theme.text }]} maxFontSizeMultiplier={TITLE_SCALE}>
+              Convert
+            </Text>
             <Pressable
               onPress={() => setEditing((v) => !v)}
               hitSlop={8}
@@ -94,6 +96,7 @@ export default function ConvertScreen() {
                 accessibilityLabel="Amount to convert"
                 placeholder="0"
                 placeholderTextColor={theme.textFaint}
+                maxFontSizeMultiplier={DENSE_SCALE}
                 style={[styles.input, { color: theme.text }]}
               />
 
@@ -163,6 +166,7 @@ export default function ConvertScreen() {
                       { color: converted == null ? theme.textFaint : theme.text },
                     ]}
                     numberOfLines={1}
+                    maxFontSizeMultiplier={DENSE_SCALE}
                   >
                     {query.isLoading ? '…' : formatAmount(converted, target)}
                   </Text>
@@ -238,7 +242,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
   headerButton: {
     minWidth: 38,
-    height: 38,
+    minHeight: 38,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -276,6 +280,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quick: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,

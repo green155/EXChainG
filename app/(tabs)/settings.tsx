@@ -6,7 +6,7 @@ import { Screen } from '../../src/components/Screen';
 import { SOURCES } from '../../src/sources/registry';
 import { ThemePreference, useSettings } from '../../src/store/settings';
 import { useWatchlist } from '../../src/store/watchlist';
-import { radius, spacing, useTheme } from '../../src/theme';
+import { TITLE_SCALE, radius, spacing, useTheme } from '../../src/theme';
 
 const THEME_OPTIONS: { key: ThemePreference; label: string }[] = [
   { key: 'system', label: 'System' },
@@ -30,7 +30,9 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
-        <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
+        <Text style={[styles.title, { color: theme.text }]} maxFontSizeMultiplier={TITLE_SCALE}>
+          Settings
+        </Text>
 
         <Section title="APPEARANCE">
           <View style={styles.row}>
@@ -190,6 +192,11 @@ const styles = StyleSheet.create({
   rowHint: { fontSize: 12, marginTop: 2, lineHeight: 16 },
   segmented: { flexDirection: 'row', borderRadius: radius.sm, padding: 2, gap: 2 },
   segment: {
+    // Adjacent targets, so hitSlop would overlap its neighbours and make hits
+    // ambiguous; the segment itself has to carry the 44pt minimum.
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: radius.sm - 2,

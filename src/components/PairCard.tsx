@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { assetNameWithFlag, requireAsset } from '../domain/assets';
 import { formatPct, formatRate } from '../domain/format';
 import { PairQuote } from '../hooks/useRates';
-import { radius, spacing, useDirectionColor, useTheme } from '../theme';
+import { DENSE_SCALE, radius, spacing, useDirectionColor, useTheme } from '../theme';
 import { PairGlyph } from './AssetGlyph';
 
 type Props = {
@@ -75,10 +75,16 @@ function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
       </View>
 
       <View style={styles.values}>
-        <Text style={[styles.rate, { color: theme.text }]} numberOfLines={1}>
+        <Text
+          style={[styles.rate, { color: theme.text }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={DENSE_SCALE}
+        >
           {formatRate(quote.rate, quoteAsset)}
         </Text>
-        <Text style={[styles.change, { color: changeColor }]}>{formatPct(quote.changePct)}</Text>
+        <Text style={[styles.change, { color: changeColor }]} maxFontSizeMultiplier={DENSE_SCALE}>
+          {formatPct(quote.changePct)}
+        </Text>
       </View>
 
       {editing && onRemove && (

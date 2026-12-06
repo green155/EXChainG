@@ -168,11 +168,13 @@ const styles = StyleSheet.create({
     margin: spacing.lg,
     marginBottom: spacing.sm,
     paddingHorizontal: spacing.md,
-    height: 44,
+    minHeight: 44,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  searchInput: { flex: 1, fontSize: 16, height: '100%' },
+  // Padding rather than height: 100% so the field grows with the system font
+  // instead of clipping inside a fixed box.
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm },
   filters: {
     flexDirection: 'row',
     gap: spacing.sm,

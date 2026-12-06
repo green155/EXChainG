@@ -19,7 +19,7 @@ import { pairKey } from '../../src/domain/pair';
 import { usePairQuotes } from '../../src/hooks/useRates';
 import { useSettings } from '../../src/store/settings';
 import { useWatchlist } from '../../src/store/watchlist';
-import { radius, spacing, useTheme } from '../../src/theme';
+import { TITLE_SCALE, radius, spacing, useTheme } from '../../src/theme';
 
 export default function RatesScreen() {
   const theme = useTheme();
@@ -63,7 +63,9 @@ export default function RatesScreen() {
     <Screen>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: theme.text }]}>Rates</Text>
+          <Text style={[styles.title, { color: theme.text }]} maxFontSizeMultiplier={TITLE_SCALE}>
+            Rates
+          </Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
             {query.isFetching && !query.data
               ? 'Loading…'
@@ -175,7 +177,9 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
   headerButton: {
     minWidth: 38,
-    height: 38,
+    // minHeight, not height: at a large system font size a fixed box clips its
+    // own label instead of growing with it.
+    minHeight: 38,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
