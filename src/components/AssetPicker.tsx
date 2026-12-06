@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ASSETS, ASSET_CLASS_LABEL, Asset, AssetClass } from '../domain/assets';
+import { ASSETS, ASSET_CLASS_LABEL, Asset, AssetClass, assetNameWithFlag } from '../domain/assets';
 import { radius, spacing, useTheme } from '../theme';
 import { AssetGlyph } from './AssetGlyph';
 
@@ -132,7 +132,7 @@ export function AssetPicker({
               <View style={{ flex: 1 }}>
                 <Text style={[styles.code, { color: theme.text }]}>{item.code}</Text>
                 <Text style={[styles.name, { color: theme.textMuted }]} numberOfLines={1}>
-                  {item.name}
+                  {assetNameWithFlag(item)}
                   {item.unit ? ` · per ${item.unit}` : ''}
                 </Text>
               </View>

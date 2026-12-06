@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { requireAsset } from '../domain/assets';
+import { assetNameWithFlag, requireAsset } from '../domain/assets';
 import { formatPct, formatRate } from '../domain/format';
 import { PairQuote } from '../hooks/useRates';
 import { radius, spacing, useDirectionColor, useTheme } from '../theme';
@@ -69,7 +69,7 @@ function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
           {quoteAsset.code}
         </Text>
         <Text style={[styles.name, { color: theme.textMuted }]} numberOfLines={1}>
-          {base.name}
+          {assetNameWithFlag(base)}
           {base.unit ? ` · per ${base.unit}` : ''}
         </Text>
       </View>

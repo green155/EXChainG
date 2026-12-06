@@ -86,17 +86,6 @@ export default function ConvertScreen() {
           <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.panelLabel, { color: theme.textFaint }]}>AMOUNT</Text>
             <View style={styles.panelRow}>
-              <Pressable
-                onPress={() => setPicking('base')}
-                accessibilityRole="button"
-                accessibilityLabel={`Change source currency, currently ${baseAsset.name}`}
-                style={[styles.assetButton, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <AssetGlyph asset={baseAsset} size={28} />
-                <Text style={[styles.assetCode, { color: theme.text }]}>{baseAsset.code}</Text>
-                <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
-              </Pressable>
-
               <TextInput
                 value={input}
                 onChangeText={setInput}
@@ -107,6 +96,17 @@ export default function ConvertScreen() {
                 placeholderTextColor={theme.textFaint}
                 style={[styles.input, { color: theme.text }]}
               />
+
+              <Pressable
+                onPress={() => setPicking('base')}
+                accessibilityRole="button"
+                accessibilityLabel={`Change source currency, currently ${baseAsset.name}`}
+                style={[styles.assetButton, { backgroundColor: theme.surfaceAlt }]}
+              >
+                <AssetGlyph asset={baseAsset} size={28} />
+                <Text style={[styles.assetCode, { color: theme.text }]}>{baseAsset.code}</Text>
+                <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
+              </Pressable>
             </View>
           </View>
 
@@ -259,11 +259,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     // Flex items default to min-width:auto and refuse to shrink below their
-    // intrinsic width, which pushes right-aligned digits off the screen.
+    // intrinsic width, which would let a long amount push the currency button
+    // off the edge instead of staying inside the panel.
     minWidth: 0,
     fontSize: 30,
     fontWeight: '700',
-    textAlign: 'right',
+    // The amount reads first, so it sits where the eye starts.
+    textAlign: 'left',
     fontVariant: ['tabular-nums'],
     padding: 0,
   },

@@ -25,7 +25,8 @@ describe('PairCard', () => {
 
     expect(screen.getByText('1.0842')).toBeTruthy();
     expect(screen.getByText('+0.35%')).toBeTruthy();
-    expect(screen.getByText('Euro')).toBeTruthy();
+    // Currencies carry their country's flag ahead of the name.
+    expect(screen.getByText('🇪🇺 Euro')).toBeTruthy();
   });
 
   it('shows a dash instead of crashing when the rate is unavailable', () => {

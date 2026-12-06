@@ -161,6 +161,36 @@ export function assetsByClass(assetClass: AssetClass): Asset[] {
   return ASSETS.filter((a) => a.assetClass === assetClass);
 }
 
+/**
+ * Flag emoji for a currency, or undefined when the asset has no country.
+ *
+ * ISO 4217 builds a currency code from the issuing country's ISO 3166 code
+ * plus one letter for the currency itself, so the first two characters map
+ * straight onto the regional indicator pair that renders as a flag. That holds
+ * for every currency in the catalog, the euro included: "EU" gives 🇪🇺.
+ *
+ * Crypto and metals have no issuing country, so they get nothing and callers
+ * fall back to showing just the name.
+ */
+export function assetFlag(asset: Asset): string | undefined {
+  if (asset.assetClass !== 'fiat') return undefined;
+
+  const country = asset.code.slice(0, 2).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return undefined;
+
+  // 'A' (65) maps to REGIONAL INDICATOR SYMBOL LETTER A (U+1F1E6).
+  const REGIONAL_INDICATOR_A = 0x1f1e6;
+  return String.fromCodePoint(
+    ...[...country].map((letter) => REGIONAL_INDICATOR_A + letter.charCodeAt(0) - 65),
+  );
+}
+
+/** An asset's name prefixed with its flag, e.g. "🇺🇸 US Dollar". */
+export function assetNameWithFlag(asset: Asset): string {
+  const flag = assetFlag(asset);
+  return flag ? `${flag} ${asset.name}` : asset.name;
+}
+
 export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {
   fiat: 'Currencies',
   crypto: 'Crypto',
