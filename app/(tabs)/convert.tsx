@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { AssetGlyph } from '../../src/components/AssetGlyph';
 import { AssetPicker } from '../../src/components/AssetPicker';
+import { ReorderButtons } from '../../src/components/ReorderButtons';
 import { Screen } from '../../src/components/Screen';
 import { SwipeableRow } from '../../src/components/SwipeableRow';
 import { UndoBar } from '../../src/components/UndoBar';
@@ -36,6 +37,7 @@ export default function ConvertScreen() {
   const addTarget = useConverter((s) => s.addTarget);
   const removeTarget = useConverter((s) => s.removeTarget);
   const insertTarget = useConverter((s) => s.insertTarget);
+  const moveTarget = useConverter((s) => s.moveTarget);
 
   const [input, setInput] = useState('100');
   const [picking, setPicking] = useState<'base' | 'target' | null>(null);
@@ -181,16 +183,28 @@ export default function ConvertScreen() {
                       </Text>
                     </View>
 
-                    <Text
-                      style={[
-                        styles.rowAmount,
-                        { color: converted == null ? theme.textFaint : theme.text },
-                      ]}
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={DENSE_SCALE}
-                    >
-                      {query.isLoading ? '…' : formatAmount(converted, target)}
-                    </Text>
+                    {editing ? (
+                      // Same trade as the rates list: while arranging, the
+                      // converted figure yields its place to the controls.
+                      <ReorderButtons
+                        onUp={() => moveTarget(index, index - 1)}
+                        onDown={() => moveTarget(index, index + 1)}
+                        canUp={index > 0}
+                        canDown={index < targets.length - 1}
+                        label={target.code}
+                      />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.rowAmount,
+                          { color: converted == null ? theme.textFaint : theme.text },
+                        ]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={DENSE_SCALE}
+                      >
+                        {query.isLoading ? '…' : formatAmount(converted, target)}
+                      </Text>
+                    )}
 
                     {editing && (
                       <Pressable

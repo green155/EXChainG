@@ -21,6 +21,8 @@ type ConverterState = {
   removeTarget: (id: string) => void;
   /** Put a target back where it was. Used to undo a removal. */
   insertTarget: (id: string, index: number) => void;
+  /** Reorder the target list. */
+  moveTarget: (from: number, to: number) => void;
   reset: () => void;
 };
 
@@ -51,6 +53,16 @@ export const useConverter = create<ConverterState>()(
         ),
 
       removeTarget: (id) => set((state) => ({ targets: state.targets.filter((t) => t !== id) })),
+
+      moveTarget: (from, to) =>
+        set((state) => {
+          if (from === to) return state;
+          const targets = [...state.targets];
+          if (from < 0 || from >= targets.length || to < 0 || to >= targets.length) return state;
+          const [moved] = targets.splice(from, 1);
+          targets.splice(to, 0, moved);
+          return { targets };
+        }),
 
       // Restores position rather than appending, so undoing a removal leaves
       // the list exactly as it was.

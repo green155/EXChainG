@@ -5,6 +5,7 @@ import { formatPct, formatRate } from '../domain/format';
 import { PairQuote } from '../hooks/useRates';
 import { DENSE_SCALE, radius, spacing, useDirectionColor, useTheme } from '../theme';
 import { PairGlyph } from './AssetGlyph';
+import { ReorderButtons } from './ReorderButtons';
 
 type Props = {
   quote: PairQuote;
@@ -13,9 +14,23 @@ type Props = {
   editing?: boolean;
   /** First load, before any rate has arrived. */
   loading?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 };
 
-function PairCardImpl({ quote, onPress, onRemove, editing, loading }: Props) {
+function PairCardImpl({
+  quote,
+  onPress,
+  onRemove,
+  editing,
+  loading,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
+}: Props) {
   const theme = useTheme();
   const directionColor = useDirectionColor();
   const base = requireAsset(quote.pair.base);
@@ -87,18 +102,31 @@ function PairCardImpl({ quote, onPress, onRemove, editing, loading }: Props) {
         </Text>
       </View>
 
-      <View style={styles.values}>
-        <Text
-          style={[styles.rate, { color: theme.text }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={DENSE_SCALE}
-        >
-          {pending ? PENDING : formatRate(quote.rate, quoteAsset)}
-        </Text>
-        <Text style={[styles.change, { color: changeColor }]} maxFontSizeMultiplier={DENSE_SCALE}>
-          {pending ? PENDING : formatPct(quote.changePct)}
-        </Text>
-      </View>
+      {editing && onMoveUp && onMoveDown ? (
+        // Editing is for arranging, not reading. The rate gives up its place
+        // to the controls rather than squeezing them and the labels into what
+        // is left of a phone's width.
+        <ReorderButtons
+          onUp={onMoveUp}
+          onDown={onMoveDown}
+          canUp={Boolean(canMoveUp)}
+          canDown={Boolean(canMoveDown)}
+          label={`${base.code} to ${quoteAsset.code}`}
+        />
+      ) : (
+        <View style={styles.values}>
+          <Text
+            style={[styles.rate, { color: theme.text }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={DENSE_SCALE}
+          >
+            {pending ? PENDING : formatRate(quote.rate, quoteAsset)}
+          </Text>
+          <Text style={[styles.change, { color: changeColor }]} maxFontSizeMultiplier={DENSE_SCALE}>
+            {pending ? PENDING : formatPct(quote.changePct)}
+          </Text>
+        </View>
+      )}
 
       {editing && onRemove && (
         <Pressable

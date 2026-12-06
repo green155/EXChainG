@@ -29,6 +29,7 @@ export default function RatesScreen() {
   const pairs = useWatchlist((s) => s.pairs);
   const remove = useWatchlist((s) => s.remove);
   const insert = useWatchlist((s) => s.insert);
+  const move = useWatchlist((s) => s.move);
   const haptics = useSettings((s) => s.haptics);
 
   const [editing, setEditing] = useState(false);
@@ -161,6 +162,10 @@ export default function RatesScreen() {
               loading={query.isLoading}
               onPress={() => router.push(`/pair/${encodeURIComponent(pairKey(item.pair))}`)}
               onRemove={() => onRemove(index)}
+              onMoveUp={() => move(index, index - 1)}
+              onMoveDown={() => move(index, index + 1)}
+              canMoveUp={index > 0}
+              canMoveDown={index < quotes.length - 1}
             />
           </SwipeableRow>
         )}
