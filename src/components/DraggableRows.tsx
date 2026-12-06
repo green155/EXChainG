@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, PanResponder, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSettings } from '../store/settings';
 
 /**
@@ -190,12 +191,19 @@ export function DraggableRows<T>({
 /**
  * The small rocking motion that says a row can be picked up.
  *
+ * Amplitude is the whole difference between this reading as an invitation and
+ * not reading at all. The first attempt rocked by 0.55 degrees, which on a
+ * row some 330dp wide moves its far edge about 1.6dp — true to the restraint
+ * intended and invisible in practice. A row is far wider than an app icon, so
+ * it needs a wider swing than an icon does, and a little sideways travel on
+ * top, because rotation alone on something this wide reads as a seesaw.
+ *
  * Phase is derived from the index so neighbours are out of step; in unison it
  * reads as the whole list vibrating rather than each row being loose. The
  * dragged row holds still, since it is already following a finger.
  *
- * Rotation on its own view, driven natively, so it composes with the
- * JS-driven translation on the view outside it.
+ * Both transforms sit on their own view and are driven natively, so they
+ * compose with the JS-driven translation on the view outside.
  */
 function Wiggle({
   index,
@@ -207,9 +215,12 @@ function Wiggle({
   children: ReactNode;
 }) {
   const t = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReduceMotion();
+  // Only move once the preference is known to allow it.
+  const still = paused || reduceMotion !== false;
 
   useEffect(() => {
-    if (paused) {
+    if (still) {
       t.stopAnimation();
       Animated.timing(t, { toValue: 0, duration: 90, useNativeDriver: true }).start();
       return;
@@ -225,12 +236,18 @@ function Wiggle({
       clearTimeout(delay);
       loop.stop();
     };
-  }, [paused, index, t]);
+  }, [still, index, t]);
 
   const rotate = t.interpolate({
     inputRange: [-1, 1],
-    outputRange: ['-0.55deg', '0.55deg'],
+    outputRange: ['-1.4deg', '1.4deg'],
+  });
+  const translateX = t.interpolate({
+    inputRange: [-1, 1],
+    outputRange: [-1.5, 1.5],
   });
 
-  return <Animated.View style={{ transform: [{ rotate }] }}>{children}</Animated.View>;
+  return (
+    <Animated.View style={{ transform: [{ rotate }, { translateX }] }}>{children}</Animated.View>
+  );
 }
