@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { BUILD_LABEL } from '../../src/buildInfo';
 import { Screen } from '../../src/components/Screen';
+import { useReduceMotion } from '../../src/hooks/useReduceMotion';
 import { SOURCES } from '../../src/sources/registry';
 import { ThemePreference, useSettings } from '../../src/store/settings';
 import { useWatchlist } from '../../src/store/watchlist';
@@ -20,6 +21,7 @@ export default function SettingsScreen() {
   const queryClient = useQueryClient();
   const settings = useSettings();
   const resetWatchlist = useWatchlist((s) => s.reset);
+  const reduceMotion = useReduceMotion();
 
   const confirmReset = () => {
     Alert.alert('Reset watchlist?', 'This restores the default pairs and removes any you added.', [
@@ -93,6 +95,16 @@ export default function SettingsScreen() {
             hint="A gentle tick when rates update."
             value={settings.haptics}
             onChange={settings.setHaptics}
+          />
+          <Toggle
+            label="Wiggle while editing"
+            hint={
+              reduceMotion
+                ? 'Rows rock gently to show they can be dragged. This phone is set to keep animation to a minimum — turn this off to respect that.'
+                : 'Rows rock gently to show they can be dragged.'
+            }
+            value={settings.wiggle}
+            onChange={settings.setWiggle}
           />
         </Section>
 

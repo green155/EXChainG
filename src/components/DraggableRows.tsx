@@ -1,7 +1,6 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, LayoutChangeEvent, PanResponder, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useSettings } from '../store/settings';
 
 /**
@@ -243,7 +242,7 @@ export function DraggableRows<T>({
               },
             ]}
           >
-            <Wiggle index={index} paused={dragging != null}>
+            <Wiggle index={index} paused={isDragged}>
               {renderItem(item, index, isDragged)}
             </Wiggle>
           </Animated.View>
@@ -264,8 +263,11 @@ export function DraggableRows<T>({
  * top, because rotation alone on something this wide reads as a seesaw.
  *
  * Phase is derived from the index so neighbours are out of step; in unison it
- * reads as the whole list vibrating rather than each row being loose. The
- * dragged row holds still, since it is already following a finger.
+ * reads as the whole list vibrating rather than each row being loose. Only the
+ * row under the finger holds still, since it is already following the finger;
+ * an earlier version stilled the whole list for the length of a drag, so the
+ * one moment someone is most likely to be watching closely was the one moment
+ * nothing moved.
  *
  * Both transforms sit on their own view and are driven natively, so they
  * compose with the JS-driven translation on the view outside.
@@ -280,8 +282,11 @@ function Wiggle({
   children: ReactNode;
 }) {
   const t = useRef(new Animated.Value(0)).current;
-  const reduceMotion = useReduceMotion();
-  const still = paused || reduceMotion;
+  // A setting, not the system's reduce-motion preference: see the note on
+  // `wiggle` in the settings store for why reading that preference here left
+  // the feature silently missing on ordinary phones.
+  const enabled = useSettings((s) => s.wiggle);
+  const still = paused || !enabled;
 
   useEffect(() => {
     if (still) {
