@@ -17,6 +17,7 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+keystore-credentials.txt
 
 # Metro
 .metro-health-check*
