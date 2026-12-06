@@ -7,24 +7,31 @@ import { AccessibilityInfo } from 'react-native';
  * Android calls it "Remove animations" and iOS "Reduce Motion". People who
  * turn it on usually have a reason — motion sickness, vestibular disorders,
  * or simply finding movement hard to read — so a screen that animates
- * continuously is exactly what they switched off.
+ * without stopping is exactly what they switched off.
+ *
+ * Starts at false, and only ever turns true because the system said so. An
+ * earlier version withheld the answer until the read resolved, so that nobody
+ * got a twitch before the animation stopped; when the read did not resolve,
+ * nothing ever animated for anyone. Failing to learn the preference has to
+ * mean "carry on", because the cost of guessing wrong that way is a few
+ * hundred milliseconds of movement, and the cost the other way is a feature
+ * that silently never runs.
  */
-export function useReduceMotion(): boolean | undefined {
-  // Undefined until the preference has been read. The answer arrives a
-  // promise later, and starting an animation in the meantime would give the
-  // one person who asked for stillness a twitch before it stopped.
-  const [reduced, setReduced] = useState<boolean | undefined>(undefined);
+export function useReduceMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
     let alive = true;
+    const apply = (value: boolean) => {
+      if (alive) setReduced(Boolean(value));
+    };
 
     AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => {
-        if (alive) setReduced(value);
-      })
+      .then(apply)
+      // Nothing to report and nothing to do: the default already animates.
       .catch(() => {});
 
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', apply);
     return () => {
       alive = false;
       subscription.remove();

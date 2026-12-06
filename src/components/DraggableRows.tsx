@@ -216,8 +216,7 @@ function Wiggle({
 }) {
   const t = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReduceMotion();
-  // Only move once the preference is known to allow it.
-  const still = paused || reduceMotion !== false;
+  const still = paused || reduceMotion;
 
   useEffect(() => {
     if (still) {
