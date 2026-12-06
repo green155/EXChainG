@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { AssetGlyph } from '../../src/components/AssetGlyph';
 import { AssetPicker } from '../../src/components/AssetPicker';
+import { DraggableRows } from '../../src/components/DraggableRows';
 import { ReorderButtons } from '../../src/components/ReorderButtons';
 import { Screen } from '../../src/components/Screen';
 import { SwipeableRow } from '../../src/components/SwipeableRow';
@@ -61,6 +62,90 @@ export default function ConvertScreen() {
     if (haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     removeTarget(id);
     setUndo({ id, index });
+  };
+
+  /**
+   * One converted-currency row.
+   *
+   * `standalone` is for editing, where the row is a card in its own right
+   * rather than a band inside the grouped one: a row being dragged has to be
+   * able to leave the stack, and inside the grouped card its border would cut
+   * it off.
+   */
+  const targetRow = (quote: (typeof quotes)[number], index: number, standalone: boolean) => {
+    const target = requireAsset(quote.pair.quote);
+    const converted = amount != null && quote.rate != null ? amount * quote.rate : null;
+
+    return (
+      <Pressable
+        onPress={() => (standalone ? undefined : tapRow(target.id, converted))}
+        accessibilityRole="button"
+        accessibilityLabel={`${formatAmount(converted, target)}. Tap to convert from ${target.name} instead.`}
+        style={({ pressed }) => [
+          styles.row,
+          standalone && {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderRadius: radius.lg,
+          },
+          !standalone &&
+            index > 0 && {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: theme.border,
+            },
+          pressed && !standalone && { backgroundColor: theme.surfaceAlt },
+        ]}
+      >
+        <AssetGlyph asset={target} size={34} />
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.rowCode, { color: theme.text }]}>{target.code}</Text>
+          <Text style={[styles.rowRate, { color: theme.textMuted }]} numberOfLines={1}>
+            1 {baseAsset.code} = {formatRate(quote.rate, target)}
+          </Text>
+        </View>
+
+        {editing ? (
+          // Same trade as the rates list: while arranging, the converted
+          // figure yields its place to the controls.
+          <ReorderButtons
+            onUp={() => moveTarget(index, index - 1)}
+            onDown={() => moveTarget(index, index + 1)}
+            canUp={index > 0}
+            canDown={index < targets.length - 1}
+            label={target.code}
+          />
+        ) : (
+          <Text
+            style={[
+              styles.rowAmount,
+              { color: converted == null ? theme.textFaint : theme.text },
+            ]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={DENSE_SCALE}
+          >
+            {query.isLoading ? '…' : formatAmount(converted, target)}
+          </Text>
+        )}
+
+        {editing && (
+          <Pressable
+            onPress={() => dropTarget(target.id)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${target.code}`}
+            style={[styles.remove, { backgroundColor: `${theme.danger}1F` }]}
+          >
+            <Text
+              style={{ color: theme.danger, fontSize: 18, fontWeight: '700', lineHeight: 20 }}
+            >
+              −
+            </Text>
+          </Pressable>
+        )}
+      </Pressable>
+    );
   };
 
   const tapRow = (targetId: string, converted: number | null) => {
@@ -146,97 +231,39 @@ export default function ConvertScreen() {
             {amount == null ? 'CONVERTS TO' : `${formatEnteredAmount(amount, baseAsset)} IS WORTH`}
           </Text>
 
-          <View style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            {quotes.map((quote, index) => {
-              const target = requireAsset(quote.pair.quote);
-              const converted = amount != null && quote.rate != null ? amount * quote.rate : null;
-
-              return (
+          {targets.length === 0 ? (
+            <View style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Text style={[styles.empty, { color: theme.textMuted }]}>
+                No currencies yet — add one below.
+              </Text>
+            </View>
+          ) : editing ? (
+            // Each row becomes a card of its own while arranging. Inside the
+            // grouped card a dragged row would be clipped by the very border
+            // that groups it, so the grouping is what gives way.
+            <DraggableRows
+              data={quotes}
+              keyExtractor={(quote) => quote.key}
+              gap={spacing.sm}
+              onMove={moveTarget}
+              renderItem={(quote, index) => targetRow(quote, index, true)}
+            />
+          ) : (
+            <View style={[styles.list, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              {quotes.map((quote, index) => (
                 <SwipeableRow
                   key={quote.key}
-                  onDelete={() => dropTarget(target.id)}
+                  onDelete={() => dropTarget(requireAsset(quote.pair.quote).id)}
                   deleteLabel="Remove"
-                  enabled={!editing}
                   // These rows stack inside one card, so the backdrop stays
                   // square like its neighbours.
                   cornerRadius={0}
                 >
-                  <Pressable
-                    onPress={() => tapRow(target.id, converted)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${formatAmount(converted, target)}. Tap to convert from ${target.name} instead.`}
-                    style={({ pressed }) => [
-                      styles.row,
-                      index > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: theme.border,
-                      },
-                      pressed && { backgroundColor: theme.surfaceAlt },
-                    ]}
-                  >
-                    <AssetGlyph asset={target} size={34} />
-
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[styles.rowCode, { color: theme.text }]}>{target.code}</Text>
-                      <Text style={[styles.rowRate, { color: theme.textMuted }]} numberOfLines={1}>
-                        1 {baseAsset.code} = {formatRate(quote.rate, target)}
-                      </Text>
-                    </View>
-
-                    {editing ? (
-                      // Same trade as the rates list: while arranging, the
-                      // converted figure yields its place to the controls.
-                      <ReorderButtons
-                        onUp={() => moveTarget(index, index - 1)}
-                        onDown={() => moveTarget(index, index + 1)}
-                        canUp={index > 0}
-                        canDown={index < targets.length - 1}
-                        label={target.code}
-                      />
-                    ) : (
-                      <Text
-                        style={[
-                          styles.rowAmount,
-                          { color: converted == null ? theme.textFaint : theme.text },
-                        ]}
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={DENSE_SCALE}
-                      >
-                        {query.isLoading ? '…' : formatAmount(converted, target)}
-                      </Text>
-                    )}
-
-                    {editing && (
-                      <Pressable
-                        onPress={() => dropTarget(target.id)}
-                        hitSlop={10}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${target.code}`}
-                        style={[styles.remove, { backgroundColor: `${theme.danger}1F` }]}
-                      >
-                        <Text
-                          style={{
-                            color: theme.danger,
-                            fontSize: 18,
-                            fontWeight: '700',
-                            lineHeight: 20,
-                          }}
-                        >
-                          −
-                        </Text>
-                      </Pressable>
-                    )}
-                  </Pressable>
+                  {targetRow(quote, index, false)}
                 </SwipeableRow>
-              );
-            })}
-
-            {targets.length === 0 && (
-              <Text style={[styles.empty, { color: theme.textMuted }]}>
-                No currencies yet — add one below.
-              </Text>
-            )}
-          </View>
+              ))}
+            </View>
+          )}
 
           <Pressable
             onPress={() => setPicking('target')}
