@@ -114,6 +114,26 @@ const fiat: Asset[] = [
   { id: 'LKR', code: 'LKR', name: 'Sri Lankan Rupee', assetClass: 'fiat', decimals: 2, coingeckoVs: 'lkr', note: CRYPTO_MARKET_NOTE },
   { id: 'NGN', code: 'NGN', name: 'Nigerian Naira', assetClass: 'fiat', symbol: '₦', decimals: 2, coingeckoVs: 'ngn', note: CRYPTO_MARKET_NOTE },
   { id: 'CLP', code: 'CLP', name: 'Chilean Peso', assetClass: 'fiat', symbol: '$', decimals: 2, coingeckoVs: 'clp', note: CRYPTO_MARKET_NOTE },
+  { id: 'GEL', code: 'GEL', name: 'Georgian Lari', assetClass: 'fiat', symbol: '₾', decimals: 4, coingeckoVs: 'gel', note: CRYPTO_MARKET_NOTE },
+  { id: 'KWD', code: 'KWD', name: 'Kuwaiti Dinar', assetClass: 'fiat', decimals: 4, coingeckoVs: 'kwd', note: CRYPTO_MARKET_NOTE },
+  { id: 'BHD', code: 'BHD', name: 'Bahraini Dinar', assetClass: 'fiat', decimals: 4, coingeckoVs: 'bhd', note: CRYPTO_MARKET_NOTE },
+  {
+    id: 'MMK',
+    code: 'MMK',
+    name: 'Myanmar Kyat',
+    assetClass: 'fiat',
+    symbol: 'K',
+    decimals: 2,
+    coingeckoVs: 'mmk',
+    // The bridge returns the central bank's reference rate here, near 2100 to
+    // the dollar, while the rate actually paid on the street has sat well away
+    // from it for years. Worth saying outright rather than leaving under the
+    // general caveat.
+    note:
+      'Priced from crypto markets rather than a central bank. Myanmar’s ' +
+      'official reference rate and the rate available in practice differ ' +
+      'substantially, so this may not be what a transaction would cost.',
+  },
   {
     id: 'ARS',
     code: 'ARS',
