@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssetGlyph } from '../src/components/AssetGlyph';
 import { AssetPicker } from '../src/components/AssetPicker';
 import { formatRate } from '../src/domain/format';
@@ -25,6 +26,7 @@ const SUGGESTIONS: Pair[] = [
 
 export default function AddPairScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const add = useWatchlist((s) => s.add);
   const has = useWatchlist((s) => s.has);
@@ -56,7 +58,12 @@ export default function AddPairScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}
+      // The app draws edge to edge and this screen has no tab bar beneath it,
+      // so the last control would otherwise sit under the gesture bar.
+      contentContainerStyle={{
+        padding: spacing.lg,
+        paddingBottom: spacing.xxl + insets.bottom,
+      }}
     >
       <View style={styles.selectors}>
         <Selector label="Base" assetId={base} onPress={() => setPicking('base')} />

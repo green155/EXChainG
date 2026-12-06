@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chart } from '../../src/components/Chart';
 import { PairGlyph } from '../../src/components/AssetGlyph';
 import { NUMERAIRE, assetNameWithFlag, requireAsset } from '../../src/domain/assets';
@@ -28,6 +29,7 @@ import { radius, spacing, useDirectionColor, useTheme } from '../../src/theme';
 export default function PairDetailScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const directionColor = useDirectionColor();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -104,7 +106,12 @@ export default function PairDetailScreen() {
 
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.bg }}
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}
+        // Edge to edge with no tab bar under this screen, so the last card
+        // would otherwise end up beneath the gesture bar.
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: spacing.xxl + insets.bottom,
+        }}
       >
         <View style={styles.hero}>
           <PairGlyph base={baseAsset} quote={quoteAsset} size={46} />

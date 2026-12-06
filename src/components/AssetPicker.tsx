@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   SectionList,
   StyleSheet,
@@ -9,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ASSETS, ASSET_CLASS_LABEL, Asset, AssetClass, assetNameWithFlag } from '../domain/assets';
 import { radius, spacing, useTheme } from '../theme';
 import { AssetGlyph } from './AssetGlyph';
@@ -45,6 +47,16 @@ export function AssetPicker({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  // The app is edge-to-edge, and a Modal's root view gets no insets of its
+  // own, so without this the title sits under the status bar and the last row
+  // under the gesture bar. Read from the hook rather than wrapping in
+  // SafeAreaView: on Android a Modal is its own window, and the provider
+  // outside it does not reach in.
+  const insets = useSafeAreaInsets();
+  // presentationStyle="pageSheet" is honoured on iOS only, and that sheet
+  // already starts below the status bar; adding the inset there would push the
+  // title down twice. On Android the modal is full screen and needs it.
+  const topInset = Platform.OS === 'android' ? insets.top : 0;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AssetClass | 'all'>('all');
 
@@ -62,7 +74,12 @@ export function AssetPicker({
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
+        <View
+          style={[
+            styles.header,
+            { borderBottomColor: theme.border, paddingTop: spacing.lg + topInset },
+          ]}
+        >
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
             <Ionicons name="close" size={24} color={theme.textMuted} />
@@ -114,7 +131,7 @@ export function AssetPicker({
           sections={sections}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: spacing.xxl }}
+          contentContainerStyle={{ paddingBottom: spacing.xxl + insets.bottom }}
           renderSectionHeader={({ section }) => (
             <Text style={[styles.sectionHeader, { color: theme.textFaint, backgroundColor: theme.bg }]}>
               {section.title.toUpperCase()}
