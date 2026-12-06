@@ -19,6 +19,8 @@ type ConverterState = {
   setBase: (id: string) => void;
   addTarget: (id: string) => void;
   removeTarget: (id: string) => void;
+  /** Put a target back where it was. Used to undo a removal. */
+  insertTarget: (id: string, index: number) => void;
   reset: () => void;
 };
 
@@ -49,6 +51,16 @@ export const useConverter = create<ConverterState>()(
         ),
 
       removeTarget: (id) => set((state) => ({ targets: state.targets.filter((t) => t !== id) })),
+
+      // Restores position rather than appending, so undoing a removal leaves
+      // the list exactly as it was.
+      insertTarget: (id, index) =>
+        set((state) => {
+          if (state.targets.includes(id) || id === state.base) return state;
+          const targets = [...state.targets];
+          targets.splice(Math.max(0, Math.min(index, targets.length)), 0, id);
+          return { targets };
+        }),
 
       reset: () => set({ base: 'USD', targets: DEFAULT_TARGETS }),
     }),

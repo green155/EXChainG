@@ -14,6 +14,8 @@ import {
 import { AssetGlyph } from '../../src/components/AssetGlyph';
 import { AssetPicker } from '../../src/components/AssetPicker';
 import { Screen } from '../../src/components/Screen';
+import { SwipeableRow } from '../../src/components/SwipeableRow';
+import { UndoBar } from '../../src/components/UndoBar';
 import { requireAsset } from '../../src/domain/assets';
 import { formatAmount, formatEnteredAmount, formatRate, parseAmount } from '../../src/domain/format';
 import { Pair } from '../../src/domain/pair';
@@ -33,10 +35,13 @@ export default function ConvertScreen() {
   const setBase = useConverter((s) => s.setBase);
   const addTarget = useConverter((s) => s.addTarget);
   const removeTarget = useConverter((s) => s.removeTarget);
+  const insertTarget = useConverter((s) => s.insertTarget);
 
   const [input, setInput] = useState('100');
   const [picking, setPicking] = useState<'base' | 'target' | null>(null);
   const [editing, setEditing] = useState(false);
+  // The last removal, kept only while the undo bar is up.
+  const [undo, setUndo] = useState<{ id: string; index: number } | null>(null);
 
   // One quote per target, all derived from a single price fetch.
   const pairs = useMemo<Pair[]>(
@@ -47,6 +52,14 @@ export default function ConvertScreen() {
 
   const amount = parseAmount(input);
   const baseAsset = requireAsset(base);
+
+  const dropTarget = (id: string) => {
+    const index = targets.indexOf(id);
+    if (index === -1) return;
+    if (haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    removeTarget(id);
+    setUndo({ id, index });
+  };
 
   const tapRow = (targetId: string, converted: number | null) => {
     if (haptics) Haptics.selectionAsync().catch(() => {});
@@ -137,66 +150,70 @@ export default function ConvertScreen() {
               const converted = amount != null && quote.rate != null ? amount * quote.rate : null;
 
               return (
-                <Pressable
+                <SwipeableRow
                   key={quote.key}
-                  onPress={() => tapRow(target.id, converted)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${formatAmount(converted, target)}. Tap to convert from ${target.name} instead.`}
-                  style={({ pressed }) => [
-                    styles.row,
-                    index > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: theme.border,
-                    },
-                    pressed && { backgroundColor: theme.surfaceAlt },
-                  ]}
+                  onDelete={() => dropTarget(target.id)}
+                  deleteLabel="Remove"
+                  enabled={!editing}
+                  // These rows stack inside one card, so the backdrop stays
+                  // square like its neighbours.
+                  cornerRadius={0}
                 >
-                  <AssetGlyph asset={target} size={34} />
-
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.rowCode, { color: theme.text }]}>{target.code}</Text>
-                    <Text style={[styles.rowRate, { color: theme.textMuted }]} numberOfLines={1}>
-                      1 {baseAsset.code} = {formatRate(quote.rate, target)}
-                    </Text>
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.rowAmount,
-                      { color: converted == null ? theme.textFaint : theme.text },
+                  <Pressable
+                    onPress={() => tapRow(target.id, converted)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${formatAmount(converted, target)}. Tap to convert from ${target.name} instead.`}
+                    style={({ pressed }) => [
+                      styles.row,
+                      index > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: theme.border,
+                      },
+                      pressed && { backgroundColor: theme.surfaceAlt },
                     ]}
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={DENSE_SCALE}
                   >
-                    {query.isLoading ? '…' : formatAmount(converted, target)}
-                  </Text>
+                    <AssetGlyph asset={target} size={34} />
 
-                  {editing && (
-                    <Pressable
-                      onPress={() => {
-                        if (haptics) {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                        }
-                        removeTarget(target.id);
-                      }}
-                      hitSlop={10}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${target.code}`}
-                      style={[styles.remove, { backgroundColor: `${theme.danger}1F` }]}
-                    >
-                      <Text
-                        style={{
-                          color: theme.danger,
-                          fontSize: 18,
-                          fontWeight: '700',
-                          lineHeight: 20,
-                        }}
-                      >
-                        −
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.rowCode, { color: theme.text }]}>{target.code}</Text>
+                      <Text style={[styles.rowRate, { color: theme.textMuted }]} numberOfLines={1}>
+                        1 {baseAsset.code} = {formatRate(quote.rate, target)}
                       </Text>
-                    </Pressable>
-                  )}
-                </Pressable>
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.rowAmount,
+                        { color: converted == null ? theme.textFaint : theme.text },
+                      ]}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={DENSE_SCALE}
+                    >
+                      {query.isLoading ? '…' : formatAmount(converted, target)}
+                    </Text>
+
+                    {editing && (
+                      <Pressable
+                        onPress={() => dropTarget(target.id)}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${target.code}`}
+                        style={[styles.remove, { backgroundColor: `${theme.danger}1F` }]}
+                      >
+                        <Text
+                          style={{
+                            color: theme.danger,
+                            fontSize: 18,
+                            fontWeight: '700',
+                            lineHeight: 20,
+                          }}
+                        >
+                          −
+                        </Text>
+                      </Pressable>
+                    )}
+                  </Pressable>
+                </SwipeableRow>
               );
             })}
 
@@ -220,6 +237,16 @@ export default function ConvertScreen() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <UndoBar
+        message={undo ? `${undo.id} removed` : null}
+        onUndo={() => {
+          if (!undo) return;
+          insertTarget(undo.id, undo.index);
+          setUndo(null);
+        }}
+        onDismiss={() => setUndo(null)}
+      />
 
       <AssetPicker
         visible={picking !== null}

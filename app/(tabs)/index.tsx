@@ -14,8 +14,10 @@ import {
 } from 'react-native';
 import { PairCard } from '../../src/components/PairCard';
 import { Screen } from '../../src/components/Screen';
+import { SwipeableRow } from '../../src/components/SwipeableRow';
+import { UndoBar } from '../../src/components/UndoBar';
 import { formatRelativeTime } from '../../src/domain/format';
-import { pairKey } from '../../src/domain/pair';
+import { Pair, pairKey } from '../../src/domain/pair';
 import { usePairQuotes } from '../../src/hooks/useRates';
 import { useSettings } from '../../src/store/settings';
 import { useWatchlist } from '../../src/store/watchlist';
@@ -26,9 +28,12 @@ export default function RatesScreen() {
   const router = useRouter();
   const pairs = useWatchlist((s) => s.pairs);
   const remove = useWatchlist((s) => s.remove);
+  const insert = useWatchlist((s) => s.insert);
   const haptics = useSettings((s) => s.haptics);
 
   const [editing, setEditing] = useState(false);
+  // The last removal, kept only while the undo bar is up.
+  const [undo, setUndo] = useState<{ pair: Pair; index: number } | null>(null);
   const { quotes, query } = usePairQuotes(pairs);
 
   // Re-render the "updated Xs ago" stamp without refetching.
@@ -50,11 +55,22 @@ export default function RatesScreen() {
 
   const onRemove = useCallback(
     (index: number) => {
+      const pair = pairs[index];
+      if (!pair) return;
       if (haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      remove(pairs[index]);
+      remove(pair);
+      setUndo({ pair, index });
     },
     [pairs, remove, haptics],
   );
+
+  const onUndo = useCallback(() => {
+    if (!undo) return;
+    insert(undo.pair, undo.index);
+    setUndo(null);
+  }, [undo, insert]);
+
+  const dismissUndo = useCallback(() => setUndo(null), []);
 
   const errors = query.data?.errors ?? [];
   const hasRates = quotes.some((q) => q.rate != null);
@@ -120,12 +136,20 @@ export default function RatesScreen() {
           />
         }
         renderItem={({ item, index }) => (
-          <PairCard
-            quote={item}
-            editing={editing}
-            onPress={() => router.push(`/pair/${encodeURIComponent(pairKey(item.pair))}`)}
-            onRemove={() => onRemove(index)}
-          />
+          <SwipeableRow
+            onDelete={() => onRemove(index)}
+            deleteLabel="Remove"
+            // While editing, the minus button is the affordance on offer;
+            // having both live at once makes the row feel unpredictable.
+            enabled={!editing}
+          >
+            <PairCard
+              quote={item}
+              editing={editing}
+              onPress={() => router.push(`/pair/${encodeURIComponent(pairKey(item.pair))}`)}
+              onRemove={() => onRemove(index)}
+            />
+          </SwipeableRow>
         )}
         ListEmptyComponent={
           query.isLoading ? (
@@ -159,6 +183,12 @@ export default function RatesScreen() {
             </View>
           ) : null
         }
+      />
+
+      <UndoBar
+        message={undo ? `${pairKey(undo.pair)} removed` : null}
+        onUndo={onUndo}
+        onDismiss={dismissUndo}
       />
     </Screen>
   );

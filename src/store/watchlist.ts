@@ -9,6 +9,8 @@ type WatchlistState = {
   hydrated: boolean;
   add: (pair: Pair) => void;
   remove: (pair: Pair) => void;
+  /** Put a pair back where it was. Used to undo a removal. */
+  insert: (pair: Pair, index: number) => void;
   move: (from: number, to: number) => void;
   has: (pair: Pair) => boolean;
   reset: () => void;
@@ -29,6 +31,16 @@ export const useWatchlist = create<WatchlistState>()(
 
       remove: (pair) =>
         set((state) => ({ pairs: state.pairs.filter((p) => !samePair(p, pair)) })),
+
+      // Restores position rather than appending, so undoing a removal leaves
+      // the list exactly as it was. Anything added in the meantime stays.
+      insert: (pair, index) =>
+        set((state) => {
+          if (state.pairs.some((p) => samePair(p, pair))) return state;
+          const pairs = [...state.pairs];
+          pairs.splice(Math.max(0, Math.min(index, pairs.length)), 0, pair);
+          return { pairs };
+        }),
 
       move: (from, to) =>
         set((state) => {
