@@ -37,6 +37,7 @@ export default function RatesScreen() {
   const [editing, setEditing] = useState(false);
   // The last removal, kept only while the undo bar is up.
   const [undo, setUndo] = useState<{ pair: Pair; index: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const { quotes, query } = usePairQuotes(pairs);
 
   // Re-render the "updated Xs ago" stamp without refetching.
@@ -140,12 +141,13 @@ export default function RatesScreen() {
         // Editing swaps the list for a draggable one. The FlatList stays
         // exactly as it was for reading rates, so nothing about dragging can
         // reach the screen people actually spend their time on.
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={styles.list} scrollEnabled={!dragging}>
           <DraggableRows
             data={quotes}
             keyExtractor={(item) => item.key}
             gap={spacing.sm}
             onMove={move}
+            onDraggingChange={setDragging}
             renderItem={(item, index) => (
               <PairCard
                 quote={item}

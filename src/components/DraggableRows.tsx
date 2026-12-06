@@ -23,20 +23,28 @@ import { useSettings } from '../store/settings';
  * arrows stay. This is the quick way, not the only way.
  */
 
-/** Movement before a touch counts as a drag rather than a tap on a button. */
-const DRAG_THRESHOLD = 6;
+/** Hold this long on a row to pick it up. */
+const PICK_UP_MS = 300;
+/** Moving further than this before the hold completes means a scroll. */
+const SCROLL_SLOP = 10;
 
 export function DraggableRows<T>({
   data,
   keyExtractor,
   renderItem,
   onMove,
+  onDraggingChange,
   gap = 0,
 }: {
   data: T[];
   keyExtractor: (item: T, index: number) => string;
   renderItem: (item: T, index: number, dragging: boolean) => ReactNode;
   onMove: (from: number, to: number) => void;
+  /**
+   * Raised while a row is held. The scroll view around this list has to stop
+   * scrolling for the duration, or it takes the gesture back mid-drag.
+   */
+  onDraggingChange?: (dragging: boolean) => void;
   /** Vertical space between rows, matched to the list it replaces. */
   gap?: number;
 }) {
@@ -61,6 +69,44 @@ export function DraggableRows<T>({
 
   const dragIndex = useRef<number | null>(null);
   const lastTarget = useRef<number | null>(null);
+
+  /**
+   * Which row the finger has held long enough to pick up.
+   *
+   * This list sits inside a scroll view, and a drag runs along the same axis
+   * as a scroll, so the two cannot both read a plain downward swipe. A hold
+   * separates them: swipe to scroll, hold to pick up. Nothing is claimed from
+   * the scroll view until the hold completes.
+   */
+  const armed = useRef<number | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStart = useRef({ x: 0, y: 0 });
+
+  const cancelHold = useCallback(() => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    if (armed.current !== null && dragIndex.current === null) {
+      armed.current = null;
+      setDragging(null);
+      onDraggingChange?.(false);
+    }
+  }, [onDraggingChange]);
+
+  const beginHold = useCallback(
+    (index: number, x: number, y: number) => {
+      touchStart.current = { x, y };
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+      holdTimer.current = setTimeout(() => {
+        armed.current = index;
+        setDragging(index);
+        onDraggingChange?.(true);
+        if (live.current.haptics) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+        }
+      }, PICK_UP_MS);
+    },
+    [onDraggingChange],
+  );
 
   const targetFor = (from: number, dy: number) => {
     const { data: rows, slot: s } = live.current;
@@ -92,17 +138,14 @@ export function DraggableRows<T>({
 
   const makeResponder = (index: number) =>
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        // Vertical and past the threshold, so a tap on an arrow still lands.
-        Math.abs(g.dy) > DRAG_THRESHOLD && Math.abs(g.dy) > Math.abs(g.dx),
+      // Only once the row has been held. Before that the gesture belongs to
+      // the scroll view, and claiming it would stop the list scrolling.
+      onMoveShouldSetPanResponder: () => armed.current === index,
+      onMoveShouldSetPanResponderCapture: () => armed.current === index,
 
       onPanResponderGrant: () => {
         dragIndex.current = index;
         lastTarget.current = index;
-        setDragging(index);
-        if (live.current.haptics) {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-        }
       },
 
       onPanResponderMove: (_, g) => {
@@ -123,7 +166,9 @@ export function DraggableRows<T>({
       onPanResponderRelease: (_, g) => {
         const from = dragIndex.current;
         dragIndex.current = null;
+        armed.current = null;
         setDragging(null);
+        onDraggingChange?.(false);
         if (from == null) return;
 
         const target = targetFor(from, g.dy);
@@ -137,7 +182,9 @@ export function DraggableRows<T>({
       onPanResponderTerminate: () => {
         dragIndex.current = null;
         lastTarget.current = null;
+        armed.current = null;
         setDragging(null);
+        onDraggingChange?.(false);
         offsets.current.forEach((v) =>
           Animated.spring(v, { toValue: 0, useNativeDriver: true }).start(),
         );
@@ -165,7 +212,25 @@ export function DraggableRows<T>({
         return (
           <Animated.View
             key={keyExtractor(item, index)}
+            testID={`draggable-row-${index}`}
             onLayout={index === 0 ? measure : undefined}
+            // Touch events arrive whoever ends up owning the gesture, which
+            // is what lets the hold be timed without taking it from the
+            // scroll view first.
+            onTouchStart={(e) =>
+              beginHold(index, e.nativeEvent.pageX, e.nativeEvent.pageY)
+            }
+            onTouchMove={(e) => {
+              if (armed.current !== null) return;
+              const { pageX, pageY } = e.nativeEvent;
+              const moved =
+                Math.abs(pageX - touchStart.current.x) +
+                Math.abs(pageY - touchStart.current.y);
+              // Moving before the hold completes means a scroll, not a pick-up.
+              if (moved > SCROLL_SLOP) cancelHold();
+            }}
+            onTouchEnd={cancelHold}
+            onTouchCancel={cancelHold}
             {...responderFor(index).panHandlers}
             style={[
               positioned && { position: 'absolute', left: 0, right: 0, top: index * slot },

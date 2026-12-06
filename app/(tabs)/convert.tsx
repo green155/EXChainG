@@ -45,6 +45,7 @@ export default function ConvertScreen() {
   const [editing, setEditing] = useState(false);
   // The last removal, kept only while the undo bar is up.
   const [undo, setUndo] = useState<{ id: string; index: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   // One quote per target, all derived from a single price fetch.
   const pairs = useMemo<Pair[]>(
@@ -164,6 +165,10 @@ export default function ConvertScreen() {
         <ScrollView
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}
           keyboardShouldPersistTaps="handled"
+          // A drag runs along the same axis as a scroll. Once a row has been
+          // picked up this view has to stop scrolling, or it takes the
+          // gesture back and the row is dropped mid-move.
+          scrollEnabled={!dragging}
         >
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.text }]} maxFontSizeMultiplier={TITLE_SCALE}>
@@ -246,6 +251,7 @@ export default function ConvertScreen() {
               keyExtractor={(quote) => quote.key}
               gap={spacing.sm}
               onMove={moveTarget}
+              onDraggingChange={setDragging}
               renderItem={(quote, index) => targetRow(quote, index, true)}
             />
           ) : (
