@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   SectionList,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -47,16 +48,18 @@ export function AssetPicker({
   onClose: () => void;
 }) {
   const theme = useTheme();
-  // The app is edge-to-edge, and a Modal's root view gets no insets of its
-  // own, so without this the title sits under the status bar and the last row
-  // under the gesture bar. Read from the hook rather than wrapping in
-  // SafeAreaView: on Android a Modal is its own window, and the provider
-  // outside it does not reach in.
+  // The app is edge-to-edge, so a full-screen Modal paints behind the status
+  // bar and has to make room for it itself.
   const insets = useSafeAreaInsets();
+  // On Android a Modal is a separate native window, and the SafeAreaProvider
+  // wrapping the app does not necessarily measure it, so the inset read here
+  // can come back as zero even though there is a status bar above. When it
+  // does, fall back to the height Android reports directly.
+  //
   // presentationStyle="pageSheet" is honoured on iOS only, and that sheet
-  // already starts below the status bar; adding the inset there would push the
-  // title down twice. On Android the modal is full screen and needs it.
-  const topInset = Platform.OS === 'android' ? insets.top : 0;
+  // already begins below the status bar, so no inset is wanted there at all.
+  const topInset =
+    Platform.OS === 'android' ? insets.top || StatusBar.currentHeight || 0 : 0;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AssetClass | 'all'>('all');
 
@@ -72,7 +75,16 @@ export function AssetPicker({
   }, [query, exclude, filter]);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      // Say out loud that this window paints behind the status bar, rather
+      // than inheriting whatever edge-to-edge leaves as the default. The
+      // padding above is sized on the same assumption.
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <View
           style={[
