@@ -5,7 +5,13 @@
  * so these lock in the rule and the cases where it must produce nothing.
  */
 
-import { ASSETS, assetFlag, assetNameWithFlag, requireAsset } from '../../src/domain/assets';
+import {
+  ASSETS,
+  assetFlag,
+  assetGlyph,
+  compareForPicker,
+  requireAsset,
+} from '../../src/domain/assets';
 
 describe('assetFlag', () => {
   it('maps a currency code to its country flag', () => {
@@ -40,13 +46,49 @@ describe('assetFlag', () => {
   });
 });
 
-describe('assetNameWithFlag', () => {
-  it('puts the flag ahead of the name', () => {
-    expect(assetNameWithFlag(requireAsset('GBP'))).toBe('🇬🇧 British Pound');
+describe('assetGlyph', () => {
+  it('gives a currency its flag', () => {
+    expect(assetGlyph(requireAsset('GBP'))).toBe('🇬🇧');
   });
 
-  it('falls back to the bare name when there is no flag', () => {
-    expect(assetNameWithFlag(requireAsset('BTC'))).toBe('Bitcoin');
-    expect(assetNameWithFlag(requireAsset('XAG'))).toBe('Silver');
+  it('gives crypto and metals their symbol', () => {
+    expect(assetGlyph(requireAsset('BTC'))).toBe('₿');
+    expect(assetGlyph(requireAsset('XAU'))).toBe('Au');
+    expect(assetGlyph(requireAsset('XAG'))).toBe('Ag');
+  });
+
+  it('never shows the same mark for two assets', () => {
+    // This is the whole point of the tile. Ten currencies used to share "$",
+    // both metals showed "XA", and two letters of the code put USDT on USDC
+    // and DOGE on DOT.
+    const seen = new Map<string, string>();
+    for (const asset of ASSETS) {
+      const glyph = assetGlyph(asset);
+      expect({ glyph, owner: seen.get(glyph) ?? asset.id }).toEqual({ glyph, owner: asset.id });
+      seen.set(glyph, asset.id);
+    }
+    expect(seen.size).toBe(ASSETS.length);
+  });
+});
+
+describe('compareForPicker', () => {
+  const sorted = () => [...ASSETS].sort(compareForPicker).map((a) => a.id);
+
+  it('opens with the currencies people reach for', () => {
+    expect(sorted().slice(0, 4)).toEqual(['USD', 'EUR', 'GBP', 'JPY']);
+  });
+
+  it('sorts the rest alphabetically rather than by when it was added', () => {
+    // The tail is what went wrong before: anything added later sat at the
+    // bottom whatever it was, so TWD ranked below ISK and GEL was past row 40.
+    const tail = sorted().filter((id) => !['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CNY', 'AUD', 'CAD',
+      'BTC', 'ETH', 'USDT', 'SOL', 'XAU', 'XAG'].includes(id));
+    expect(tail).toEqual([...tail].sort());
+  });
+
+  it('puts the lari within reach instead of near the end', () => {
+    const fiat = [...ASSETS].filter((a) => a.assetClass === 'fiat').sort(compareForPicker);
+    const position = fiat.findIndex((a) => a.id === 'GEL');
+    expect(position).toBeLessThan(fiat.length / 2);
   });
 });

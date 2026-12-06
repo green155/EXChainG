@@ -25,8 +25,16 @@ describe('PairCard', () => {
 
     expect(screen.getByText('1.0842')).toBeTruthy();
     expect(screen.getByText('+0.35%')).toBeTruthy();
-    // Currencies carry their country's flag ahead of the name.
-    expect(screen.getByText('🇪🇺 Euro')).toBeTruthy();
+    // The flag moved to the tile, so the name line is plain again.
+    expect(screen.getByText('Euro')).toBeTruthy();
+  });
+
+  it('says a number is coming rather than missing while it loads', () => {
+    render(<PairCard quote={quote({ rate: null, changePct: null })} loading onPress={() => {}} />);
+
+    // An ellipsis means "waiting"; the dash is reserved for "no value".
+    expect(screen.getAllByText('…').length).toBeGreaterThan(0);
+    expect(screen.queryByText('—')).toBeNull();
   });
 
   it('shows a dash instead of crashing when the rate is unavailable', () => {

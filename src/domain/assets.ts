@@ -15,8 +15,14 @@ export type Asset = {
   code: string;
   name: string;
   assetClass: AssetClass;
-  /** Currency glyph, when the asset has a conventional one. */
+  /** Currency glyph, when the asset has a conventional one. Prefixes amounts. */
   symbol?: string;
+  /**
+   * Mark for the asset's tile, when neither a flag, a symbol nor the code
+   * would tell it apart. Display only — it never prefixes an amount, which is
+   * why it is not just a `symbol`.
+   */
+  glyph?: string;
   /** Preferred display precision when this asset is the quote side of a pair. */
   decimals: number;
   /** CoinGecko coin id — required for crypto, unused elsewhere. */
@@ -175,12 +181,16 @@ const crypto: Asset[] = [
   { id: 'ETC', code: 'ETC', name: 'Ethereum Classic', assetClass: 'crypto', decimals: 2, coingeckoId: 'ethereum-classic' },
 ];
 
+// The ISO codes for both metals begin "XA", so without a symbol of their own
+// their tiles were identical. The chemical symbols separate them and are the
+// marks the metals are actually known by.
 const metals: Asset[] = [
   {
     id: 'XAU',
     code: 'XAU',
     name: 'Gold',
     assetClass: 'metal',
+    glyph: 'Au',
     decimals: 2,
     coingeckoVs: 'xau',
     unit: 'troy oz',
@@ -190,6 +200,7 @@ const metals: Asset[] = [
     code: 'XAG',
     name: 'Silver',
     assetClass: 'metal',
+    glyph: 'Ag',
     decimals: 2,
     coingeckoVs: 'xag',
     unit: 'troy oz',
@@ -239,10 +250,50 @@ export function assetFlag(asset: Asset): string | undefined {
   );
 }
 
-/** An asset's name prefixed with its flag, e.g. "🇺🇸 US Dollar". */
-export function assetNameWithFlag(asset: Asset): string {
-  const flag = assetFlag(asset);
-  return flag ? `${flag} ${asset.name}` : asset.name;
+/**
+ * The mark shown on an asset's tile.
+ *
+ * A currency gets its flag: the symbol used to go here, but ten currencies
+ * share "$" and two share "¥", so the tile told you nothing for a third of
+ * the catalogue. Everything else gets its symbol, or as much of its code as
+ * is needed to stay distinct — two letters put USDT on top of USDC and DOGE
+ * on top of DOT.
+ */
+export function assetGlyph(asset: Asset): string {
+  return assetFlag(asset) ?? asset.glyph ?? asset.symbol ?? asset.code.slice(0, 4);
+}
+
+/**
+ * The handful people reach for most, in the order they expect them.
+ *
+ * Everything else sorts alphabetically behind these. Catalogue order used to
+ * decide the picker, which was tolerable while the list was short but stopped
+ * being so at 47 currencies: anything added later landed at the bottom
+ * regardless of how common it is, so the Taiwan dollar sat below the Icelandic
+ * krona and the lari was somewhere past the fortieth row.
+ */
+const PICKER_HEAD = [
+  'USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CNY', 'AUD', 'CAD',
+  'BTC', 'ETH', 'USDT', 'SOL',
+  'XAU', 'XAG',
+];
+
+const HEAD_RANK = new Map(PICKER_HEAD.map((id, i) => [id, i]));
+
+/**
+ * Order for lists people search in: the common ones first, then alphabetical.
+ *
+ * Alphabetical throughout would bury the dollar and the euro in the middle;
+ * popularity throughout would be a ranking nobody can predict. The pairing is
+ * what makes a list this long both quick to start on and possible to scan.
+ */
+export function compareForPicker(a: Asset, b: Asset): number {
+  const ra = HEAD_RANK.get(a.id);
+  const rb = HEAD_RANK.get(b.id);
+  if (ra != null && rb != null) return ra - rb;
+  if (ra != null) return -1;
+  if (rb != null) return 1;
+  return a.code.localeCompare(b.code);
 }
 
 export const ASSET_CLASS_LABEL: Record<AssetClass, string> = {

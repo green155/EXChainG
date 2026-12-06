@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chart } from '../../src/components/Chart';
 import { PairGlyph } from '../../src/components/AssetGlyph';
-import { NUMERAIRE, assetNameWithFlag, requireAsset } from '../../src/domain/assets';
+import { NUMERAIRE, requireAsset } from '../../src/domain/assets';
 import { formatAxisDate, formatPct, formatRate, formatRelativeTime } from '../../src/domain/format';
 import { invertPair, pairKey, parsePairKey } from '../../src/domain/pair';
 import { seriesStats } from '../../src/domain/rates';
@@ -117,10 +117,10 @@ export default function PairDetailScreen() {
           <PairGlyph base={baseAsset} quote={quoteAsset} size={46} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.heroName, { color: theme.text }]} numberOfLines={1}>
-              {assetNameWithFlag(baseAsset)}
+              {baseAsset.name}
             </Text>
             <Text style={[styles.heroSub, { color: theme.textMuted }]}>
-              priced in {assetNameWithFlag(quoteAsset)}
+              priced in {quoteAsset.name}
               {baseAsset.unit ? ` · per ${baseAsset.unit}` : ''}
             </Text>
           </View>

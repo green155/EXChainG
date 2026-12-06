@@ -37,13 +37,21 @@ export default function SettingsScreen() {
         <Section title="APPEARANCE">
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: theme.text }]}>Theme</Text>
-            <View style={[styles.segmented, { backgroundColor: theme.surfaceAlt }]}>
+            <View
+              accessibilityRole="radiogroup"
+              style={[styles.segmented, { backgroundColor: theme.surfaceAlt }]}
+            >
               {THEME_OPTIONS.map((option) => {
                 const active = settings.themePreference === option.key;
                 return (
                   <Pressable
                     key={option.key}
                     onPress={() => settings.setThemePreference(option.key)}
+                    // Without these a screen reader reads three identical
+                    // buttons and never says which theme is in use.
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active, checked: active }}
+                    accessibilityLabel={`${option.label} theme`}
                     style={[
                       styles.segment,
                       active && { backgroundColor: theme.surface, borderColor: theme.border },
@@ -170,6 +178,10 @@ function Toggle({
       <Switch
         value={value}
         onValueChange={onChange}
+        // The label is a sibling, which a screen reader reads separately from
+        // the control, so the switch has to name itself.
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         trackColor={{ true: theme.accent, false: theme.surfaceAlt }}
         thumbColor="#fff"
       />

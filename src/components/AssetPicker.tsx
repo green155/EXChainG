@@ -12,7 +12,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ASSETS, ASSET_CLASS_LABEL, Asset, AssetClass, assetNameWithFlag } from '../domain/assets';
+import {
+  ASSETS,
+  ASSET_CLASS_LABEL,
+  Asset,
+  AssetClass,
+  compareForPicker,
+} from '../domain/assets';
 import { radius, spacing, useTheme } from '../theme';
 import { AssetGlyph } from './AssetGlyph';
 
@@ -28,7 +34,7 @@ export function searchAssets(query: string, exclude?: string[]): Asset[] {
       asset.code.toLowerCase().includes(needle) ||
       asset.name.toLowerCase().includes(needle)
     );
-  });
+  }).sort(compareForPicker);
 }
 
 export function AssetPicker({
@@ -161,7 +167,7 @@ export function AssetPicker({
               <View style={{ flex: 1 }}>
                 <Text style={[styles.code, { color: theme.text }]}>{item.code}</Text>
                 <Text style={[styles.name, { color: theme.textMuted }]} numberOfLines={1}>
-                  {assetNameWithFlag(item)}
+                  {item.name}
                   {item.unit ? ` · per ${item.unit}` : ''}
                 </Text>
               </View>

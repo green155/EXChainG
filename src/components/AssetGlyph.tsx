@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Asset, AssetClass } from '../domain/assets';
+import { Asset, AssetClass, assetFlag, assetGlyph } from '../domain/assets';
 import { Theme, radius, useTheme } from '../theme';
 
 export function classColor(theme: Theme, assetClass: AssetClass): string {
@@ -8,14 +8,33 @@ export function classColor(theme: Theme, assetClass: AssetClass): string {
   return theme.classFiat;
 }
 
-/** Rounded tile showing an asset's glyph, tinted by asset class. */
+/**
+ * Rounded tile identifying an asset, tinted by asset class.
+ *
+ * Currencies show their flag. The currency symbol used to go here, but ten of
+ * them are "$" and two are "¥", so a third of the catalogue had a tile that
+ * said nothing — and the code is already written in bold beside it. A flag is
+ * the one mark that differs for every currency.
+ *
+ * Crypto and metals have no country, so they keep a glyph.
+ */
 export function AssetGlyph({ asset, size = 40 }: { asset: Asset; size?: number }) {
   const theme = useTheme();
   const color = classColor(theme, asset.assetClass);
-  const glyph = asset.symbol ?? asset.code.slice(0, 2);
+  const flag = assetFlag(asset);
+  const glyph = assetGlyph(asset);
+
+  // An emoji carries its own colours and wants the room. A letterform is
+  // tinted, and shrinks as it lengthens so four characters still fit.
+  const LETTER_SCALE: Record<number, number> = { 1: 0.46, 2: 0.36, 3: 0.3, 4: 0.24 };
+  const fontSize = flag ? size * 0.56 : size * (LETTER_SCALE[glyph.length] ?? 0.24);
 
   return (
     <View
+      // Decorative: the code and name sit right beside it, so a screen reader
+      // announcing "flag of Georgia" first would only add noise.
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={[
         styles.tile,
         {
@@ -27,10 +46,7 @@ export function AssetGlyph({ asset, size = 40 }: { asset: Asset; size?: number }
         },
       ]}
     >
-      <Text
-        style={[styles.glyph, { color, fontSize: glyph.length > 1 ? size * 0.34 : size * 0.46 }]}
-        numberOfLines={1}
-      >
+      <Text style={[styles.glyph, { color, fontSize }]} numberOfLines={1}>
         {glyph}
       </Text>
     </View>

@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { assetNameWithFlag, requireAsset } from '../domain/assets';
+import { requireAsset } from '../domain/assets';
 import { formatPct, formatRate } from '../domain/format';
 import { PairQuote } from '../hooks/useRates';
 import { DENSE_SCALE, radius, spacing, useDirectionColor, useTheme } from '../theme';
@@ -11,9 +11,11 @@ type Props = {
   onPress: () => void;
   onRemove?: () => void;
   editing?: boolean;
+  /** First load, before any rate has arrived. */
+  loading?: boolean;
 };
 
-function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
+function PairCardImpl({ quote, onPress, onRemove, editing, loading }: Props) {
   const theme = useTheme();
   const directionColor = useDirectionColor();
   const base = requireAsset(quote.pair.base);
@@ -42,12 +44,23 @@ function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
 
   const changeColor = directionColor(quote.changePct);
 
+  // Two different states deserve two different marks: an ellipsis says a
+  // number is on its way, a dash says there is none. The converter already
+  // drew the distinction and this list did not, so the same moment looked
+  // different depending on which tab you were on.
+  const pending = Boolean(loading) && quote.rate == null;
+  const PENDING = '…';
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${base.code} to ${quoteAsset.code}, ${
-        quote.rate == null ? 'rate unavailable' : formatRate(quote.rate, quoteAsset)
+        pending
+          ? 'loading'
+          : quote.rate == null
+            ? 'rate unavailable'
+            : formatRate(quote.rate, quoteAsset)
       }, ${quote.changePct == null ? 'no change data' : formatPct(quote.changePct)}`}
       style={({ pressed }) => [
         styles.card,
@@ -69,7 +82,7 @@ function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
           {quoteAsset.code}
         </Text>
         <Text style={[styles.name, { color: theme.textMuted }]} numberOfLines={1}>
-          {assetNameWithFlag(base)}
+          {base.name}
           {base.unit ? ` · per ${base.unit}` : ''}
         </Text>
       </View>
@@ -80,10 +93,10 @@ function PairCardImpl({ quote, onPress, onRemove, editing }: Props) {
           numberOfLines={1}
           maxFontSizeMultiplier={DENSE_SCALE}
         >
-          {formatRate(quote.rate, quoteAsset)}
+          {pending ? PENDING : formatRate(quote.rate, quoteAsset)}
         </Text>
         <Text style={[styles.change, { color: changeColor }]} maxFontSizeMultiplier={DENSE_SCALE}>
-          {formatPct(quote.changePct)}
+          {pending ? PENDING : formatPct(quote.changePct)}
         </Text>
       </View>
 

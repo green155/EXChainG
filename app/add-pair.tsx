@@ -8,7 +8,7 @@ import { AssetGlyph } from '../src/components/AssetGlyph';
 import { AssetPicker } from '../src/components/AssetPicker';
 import { formatRate } from '../src/domain/format';
 import { Pair, pairKey } from '../src/domain/pair';
-import { assetNameWithFlag, requireAsset } from '../src/domain/assets';
+import { requireAsset } from '../src/domain/assets';
 import { usePairQuote } from '../src/hooks/useRates';
 import { useSettings } from '../src/store/settings';
 import { useWatchlist } from '../src/store/watchlist';
@@ -170,7 +170,7 @@ function Selector({
       <AssetGlyph asset={asset} size={44} />
       <Text style={[styles.selectorCode, { color: theme.text }]}>{asset.code}</Text>
       <Text style={[styles.selectorName, { color: theme.textMuted }]} numberOfLines={1}>
-        {assetNameWithFlag(asset)}
+        {asset.name}
       </Text>
     </Pressable>
   );

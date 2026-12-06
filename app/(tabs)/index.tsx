@@ -44,14 +44,26 @@ export default function RatesScreen() {
   }, []);
 
   // A gentle tick when new numbers land, so a glance is not required.
-  const lastFetchedAt = useRef<number | null>(null);
+  //
+  // Keyed on the prices themselves, not on the fetch. A refresh that returns
+  // the same figures is not news, and the ECB publishes once a working day --
+  // buzzing every ten minutes to report that nothing moved trains the user to
+  // ignore the one buzz that meant something.
+  const lastPrices = useRef<string | null>(null);
   useEffect(() => {
-    const fetchedAt = query.data?.fetchedAt ?? null;
-    if (fetchedAt && lastFetchedAt.current && fetchedAt !== lastFetchedAt.current && haptics) {
-      Haptics.selectionAsync().catch(() => {});
-    }
-    lastFetchedAt.current = fetchedAt;
-  }, [query.data?.fetchedAt, haptics]);
+    const prices = query.data?.prices;
+    if (!prices) return;
+
+    const fingerprint = JSON.stringify(
+      Object.keys(prices)
+        .sort()
+        .map((id) => [id, prices[id]]),
+    );
+    const changed = lastPrices.current !== null && lastPrices.current !== fingerprint;
+    lastPrices.current = fingerprint;
+
+    if (changed && haptics) Haptics.selectionAsync().catch(() => {});
+  }, [query.data?.prices, haptics]);
 
   const onRemove = useCallback(
     (index: number) => {
@@ -146,6 +158,7 @@ export default function RatesScreen() {
             <PairCard
               quote={item}
               editing={editing}
+              loading={query.isLoading}
               onPress={() => router.push(`/pair/${encodeURIComponent(pairKey(item.pair))}`)}
               onRemove={() => onRemove(index)}
             />
