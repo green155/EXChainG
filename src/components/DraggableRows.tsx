@@ -22,6 +22,23 @@ import { useSettings } from '../store/settings';
  * arrows stay. This is the quick way, not the only way.
  */
 
+/**
+ * How far a wiggling row travels sideways from centre, in dp.
+ *
+ * This is the amplitude people actually see; see the note on Wiggle for why
+ * it carries the motion rather than the rotation does. 1.5 was reported as
+ * barely noticeable, so the travel here is a little over three times that.
+ */
+export const WIGGLE_SHIFT = 5;
+
+/**
+ * How far a wiggling row rocks from level, in degrees.
+ *
+ * Kept small on purpose: on something this wide, rotation past about two
+ * degrees stops looking loose and starts looking like a seesaw.
+ */
+export const WIGGLE_DEGREES = 1.5;
+
 /** Hold this long on a row to pick it up. */
 const PICK_UP_MS = 300;
 /** Moving further than this before the hold completes means a scroll. */
@@ -256,11 +273,19 @@ export function DraggableRows<T>({
  * The small rocking motion that says a row can be picked up.
  *
  * Amplitude is the whole difference between this reading as an invitation and
- * not reading at all. The first attempt rocked by 0.55 degrees, which on a
- * row some 330dp wide moves its far edge about 1.6dp — true to the restraint
- * intended and invisible in practice. A row is far wider than an app icon, so
- * it needs a wider swing than an icon does, and a little sideways travel on
- * top, because rotation alone on something this wide reads as a seesaw.
+ * not reading at all, and it has been got wrong twice by reasoning about the
+ * wrong axis. Rotation is the obvious way to jiggle an app icon, but an icon
+ * is a small square and a row is a wide bar: rotating a bar moves its middle
+ * hardly at all, and the corners that do move have no straight edge nearby to
+ * be seen against. 0.55 degrees moved the far edge of a 330dp row about 1.6dp
+ * and read as nothing at all; 1.4 degrees moved it about 4dp and still read as
+ * almost nothing.
+ *
+ * So the carrying signal here is the sideways travel, which moves the whole
+ * row at once and is seen against the screen edge, and the rotation is what
+ * keeps it from reading as a flat slide. The numbers below are in that order
+ * of importance, and SHIFT is the one to change first if this ever needs to be
+ * more or less insistent.
  *
  * Phase is derived from the index so neighbours are out of step; in unison it
  * reads as the whole list vibrating rather than each row being loose. Only the
@@ -283,8 +308,8 @@ function Wiggle({
 }) {
   const t = useRef(new Animated.Value(0)).current;
   // A setting, not the system's reduce-motion preference: see the note on
-  // `wiggle` in the settings store for why reading that preference here left
-  // the feature silently missing on ordinary phones.
+  // `wiggle` in the settings store for why that preference is shown to the
+  // person rather than acted on here.
   const enabled = useSettings((s) => s.wiggle);
   const still = paused || !enabled;
 
@@ -309,11 +334,11 @@ function Wiggle({
 
   const rotate = t.interpolate({
     inputRange: [-1, 1],
-    outputRange: ['-1.4deg', '1.4deg'],
+    outputRange: [`-${WIGGLE_DEGREES}deg`, `${WIGGLE_DEGREES}deg`],
   });
   const translateX = t.interpolate({
     inputRange: [-1, 1],
-    outputRange: [-1.5, 1.5],
+    outputRange: [-WIGGLE_SHIFT, WIGGLE_SHIFT],
   });
 
   return (

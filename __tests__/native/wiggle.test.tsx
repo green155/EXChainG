@@ -1,24 +1,26 @@
 /**
  * The edit-mode wiggle.
  *
- * It has now failed three times for reasons the tests of the day could not
- * see: once at an amplitude too small to notice; once because the animation
- * was held back until the reduce-motion preference had been read while a
- * failed read was swallowed, so nothing ever moved; and once because the
- * preference itself came back true on a phone nobody had configured that way,
- * Android deriving it from the transition animation scale that battery saver
- * sets to zero.
+ * It has now been reported as not working three times: once at 0.55 degrees
+ * with no sideways travel, once because the animation was held back until the
+ * reduce-motion preference had been read while a failed read was swallowed so
+ * nothing ever moved, and once at 1.4 degrees with 1.5dp of travel, which did
+ * run and simply could not be seen.
  *
- * The lesson of the third is that an invisible condition on a visible feature
- * is a bug waiting to happen, however correct the condition is. So the system
- * preference no longer decides anything here, and what is pinned below is that
- * it cannot: rows animate whatever it says, and only the switch in Settings
- * stops them.
+ * Twice out of three the amplitude was the fault, and the middle one was the
+ * only real condition bug — but on the third report that condition was blamed
+ * again, because a silent condition is the first thing anyone suspects. It no
+ * longer decides anything: rows animate whatever the preference says, a switch
+ * in Settings stops them, and the amplitude is pinned further down.
  */
 
 import { act, render } from '@testing-library/react-native';
 import { AccessibilityInfo, Animated, Text } from 'react-native';
-import { DraggableRows } from '../../src/components/DraggableRows';
+import {
+  DraggableRows,
+  WIGGLE_DEGREES,
+  WIGGLE_SHIFT,
+} from '../../src/components/DraggableRows';
 import { useSettings } from '../../src/store/settings';
 
 const rows = () => (
@@ -143,6 +145,45 @@ describe('wiggle', () => {
 
       expect(loops.started).toBeGreaterThanOrEqual(3);
       expect(loops.allStopped).toBe(false);
+    });
+  });
+
+  /**
+   * A tripwire on the amplitude, and openly nothing more than that.
+   *
+   * It cannot see pixels: the animation is driven natively, so the transform
+   * in the rendered tree stays at rest no matter how long the timers run, and
+   * no assertion from here can tell a visible wiggle from an invisible one.
+   * What it can do is remember the two amplitudes that were shipped and
+   * reported as not visible, so that a later tidy-up in the name of restraint
+   * cannot quietly arrive back at them.
+   *
+   * Reported invisible: 0.55deg with no travel, then 1.4deg with 1.5dp.
+   */
+  describe('amplitude', () => {
+    /** Roughly a row on a 360dp-wide phone, less the screen margins. */
+    const ROW_WIDTH = 330;
+    const edgeLift = (deg: number) => (ROW_WIDTH / 2) * Math.tan((deg * Math.PI) / 180);
+
+    it('travels further sideways than the amplitude reported as invisible', () => {
+      // Peak to peak, which is what the eye is given to notice.
+      expect(WIGGLE_SHIFT * 2).toBeGreaterThanOrEqual(8);
+      expect(WIGGLE_SHIFT).toBeGreaterThan(1.5);
+    });
+
+    it('keeps the rocking small enough not to read as a seesaw', () => {
+      expect(WIGGLE_DEGREES).toBeGreaterThan(0.55);
+      expect(WIGGLE_DEGREES).toBeLessThanOrEqual(2);
+    });
+
+    it('moves a row by more than the 4dp that read as almost nothing', () => {
+      // Travel moves the whole row; rotation adds to it at the ends. Lowering
+      // one to pay for the other has to fail here, which asserting on each
+      // number alone would not catch.
+      expect(WIGGLE_SHIFT + edgeLift(WIGGLE_DEGREES)).toBeGreaterThan(
+        1.5 + edgeLift(1.4),
+      );
+      expect(WIGGLE_SHIFT + edgeLift(WIGGLE_DEGREES)).toBeGreaterThanOrEqual(8);
     });
   });
 

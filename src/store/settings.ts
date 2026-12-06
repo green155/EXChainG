@@ -15,12 +15,15 @@ type SettingsState = {
   /**
    * The rocking motion on rows while the list is being edited.
    *
-   * This is a setting rather than a reading of the system's reduce-motion
-   * preference because that reading turned the feature off for someone who
-   * had never asked for it: on Android the preference is the transition
-   * animation scale, which battery saver sets to zero. The feature then did
-   * not exist for them and nothing on screen said why. The system preference
-   * is now shown next to this switch instead of acting behind it.
+   * A setting rather than a reading of the system's reduce-motion preference.
+   * Not because that reading was ever shown to misfire here — it was blamed
+   * for an invisible wiggle that turned out to be merely too small — but
+   * because on Android the preference is the transition animation scale, which
+   * battery saver and several makers' power modes set to zero. It therefore
+   * answers "is this phone saving power" at least as often as "does this
+   * person want less movement", which is too weak a signal to switch a
+   * feature off behind someone's back. The preference is shown beside this
+   * switch instead, so turning it off stays the person's own choice.
    */
   wiggle: boolean;
   setThemePreference: (value: ThemePreference) => void;
