@@ -26,10 +26,13 @@ import { useSettings } from '../store/settings';
  * How far a wiggling row travels sideways from centre, in dp.
  *
  * This is the amplitude people actually see; see the note on Wiggle for why
- * it carries the motion rather than the rotation does. 1.5 was reported as
- * barely noticeable, so the travel here is a little over three times that.
+ * it carries the motion rather than the rotation does.
+ *
+ * Measured on a phone at 5dp: 31px peak to peak on a 1080px screen, which is
+ * the 10dp it should be. That read as working but heavier than wanted, so the
+ * travel came down and the rate went up to pay for it — see WIGGLE_HALF_MS.
  */
-export const WIGGLE_SHIFT = 5;
+export const WIGGLE_SHIFT = 3.5;
 
 /**
  * How far a wiggling row rocks from level, in degrees.
@@ -37,7 +40,20 @@ export const WIGGLE_SHIFT = 5;
  * Kept small on purpose: on something this wide, rotation past about two
  * degrees stops looking loose and starts looking like a seesaw.
  */
-export const WIGGLE_DEGREES = 1.5;
+export const WIGGLE_DEGREES = 1.1;
+
+/**
+ * Half a wiggle, in milliseconds: centre to one side, or back again.
+ *
+ * Amplitude and rate are not independent. What makes a small movement
+ * noticeable is how fast it happens, so trading one for the other keeps the
+ * row about as easy to see while changing how it feels: wider and slower
+ * reads as heavy, narrower and quicker as alert. Dropping the travel from 5dp
+ * to 3.5 without this would have put the wiggle back towards the amplitudes
+ * that went unnoticed, so the two were changed together and the tests check
+ * the pair rather than either number alone.
+ */
+export const WIGGLE_HALF_MS = 90;
 
 /** Hold this long on a row to pick it up. */
 const PICK_UP_MS = 300;
@@ -321,11 +337,13 @@ function Wiggle({
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(t, { toValue: 1, duration: 130, useNativeDriver: true }),
-        Animated.timing(t, { toValue: -1, duration: 130, useNativeDriver: true }),
+        Animated.timing(t, { toValue: 1, duration: WIGGLE_HALF_MS, useNativeDriver: true }),
+        Animated.timing(t, { toValue: -1, duration: WIGGLE_HALF_MS, useNativeDriver: true }),
       ]),
     );
-    const delay = setTimeout(() => loop.start(), (index % 3) * 45);
+    // A third of a half-swing apart, so neighbours stay out of step as the
+    // rate changes rather than at some duration this was once tuned against.
+    const delay = setTimeout(() => loop.start(), (index % 3) * (WIGGLE_HALF_MS / 3));
     return () => {
       clearTimeout(delay);
       loop.stop();

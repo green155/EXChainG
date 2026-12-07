@@ -19,6 +19,7 @@ import { AccessibilityInfo, Animated, Text } from 'react-native';
 import {
   DraggableRows,
   WIGGLE_DEGREES,
+  WIGGLE_HALF_MS,
   WIGGLE_SHIFT,
 } from '../../src/components/DraggableRows';
 import { useSettings } from '../../src/store/settings';
@@ -149,25 +150,50 @@ describe('wiggle', () => {
   });
 
   /**
-   * A tripwire on the amplitude, and openly nothing more than that.
+   * A tripwire on how noticeable the motion is, and openly nothing more.
    *
    * It cannot see pixels: the animation is driven natively, so the transform
    * in the rendered tree stays at rest no matter how long the timers run, and
    * no assertion from here can tell a visible wiggle from an invisible one.
-   * What it can do is remember the two amplitudes that were shipped and
-   * reported as not visible, so that a later tidy-up in the name of restraint
-   * cannot quietly arrive back at them.
+   * What it can do is remember the settings that shipped and were reported as
+   * not visible, so that later tuning cannot quietly arrive back at them.
    *
-   * Reported invisible: 0.55deg with no travel, then 1.4deg with 1.5dp.
+   * What it checks is speed, not amplitude, because amplitude alone is not
+   * what makes a small movement noticeable: a row can be made to travel less
+   * as long as it travels faster, and that trade has already been asked for
+   * once. A floor under amplitude alone would have forbidden it; a floor under
+   * speed alone would allow a twitch too small to see however fast it is. So
+   * both are pinned, loosely enough to leave the feel open and tightly enough
+   * to exclude every setting known to have failed.
    */
-  describe('amplitude', () => {
+  describe('how noticeable the motion is', () => {
     /** Roughly a row on a 360dp-wide phone, less the screen margins. */
     const ROW_WIDTH = 330;
     const edgeLift = (deg: number) => (ROW_WIDTH / 2) * Math.tan((deg * Math.PI) / 180);
+    /** How far the end of a row moves from centre, travel plus rocking. */
+    const reach = (shift: number, deg: number) => shift + edgeLift(deg);
+    /** dp per second on the way out, which is what the eye is caught by. */
+    const speed = (shift: number, deg: number, halfMs: number) =>
+      reach(shift, deg) / (halfMs / 1000);
 
-    it('travels further sideways than the amplitude reported as invisible', () => {
-      // Peak to peak, which is what the eye is given to notice.
-      expect(WIGGLE_SHIFT * 2).toBeGreaterThanOrEqual(8);
+    // Every configuration that was shipped and reported as not visible.
+    const failures: [string, number, number, number][] = [
+      ['0.55deg with no travel', 0, 0.55, 130],
+      ['1.4deg with 1.5dp', 1.5, 1.4, 130],
+    ];
+
+    it('moves faster than anything reported as invisible', () => {
+      const current = speed(WIGGLE_SHIFT, WIGGLE_DEGREES, WIGGLE_HALF_MS);
+      failures.forEach(([, shift, deg, halfMs]) => {
+        expect(current).toBeGreaterThan(speed(shift, deg, halfMs) * 1.3);
+      });
+      expect(current).toBeGreaterThanOrEqual(60);
+    });
+
+    it('still moves far enough to be a movement rather than a twitch', () => {
+      // Speed alone would let the travel shrink towards nothing, so long as
+      // the duration shrank with it.
+      expect(reach(WIGGLE_SHIFT, WIGGLE_DEGREES) * 2).toBeGreaterThanOrEqual(10);
       expect(WIGGLE_SHIFT).toBeGreaterThan(1.5);
     });
 
@@ -176,14 +202,9 @@ describe('wiggle', () => {
       expect(WIGGLE_DEGREES).toBeLessThanOrEqual(2);
     });
 
-    it('moves a row by more than the 4dp that read as almost nothing', () => {
-      // Travel moves the whole row; rotation adds to it at the ends. Lowering
-      // one to pay for the other has to fail here, which asserting on each
-      // number alone would not catch.
-      expect(WIGGLE_SHIFT + edgeLift(WIGGLE_DEGREES)).toBeGreaterThan(
-        1.5 + edgeLift(1.4),
-      );
-      expect(WIGGLE_SHIFT + edgeLift(WIGGLE_DEGREES)).toBeGreaterThanOrEqual(8);
+    it('stays a wiggle rather than a buzz', () => {
+      expect(WIGGLE_HALF_MS).toBeGreaterThanOrEqual(60);
+      expect(WIGGLE_HALF_MS).toBeLessThanOrEqual(200);
     });
   });
 
